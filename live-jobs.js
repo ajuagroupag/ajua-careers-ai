@@ -1,4 +1,5 @@
-// AJUA Careers AI V0.17 - Unified live jobs: Remotive + Arbeitnow.
+// AJUA Careers AI V0.20 - Unified live jobs: Remotive + Arbeitnow.
+// V0.20 adds Companies-hiring-now aggregation over the same listings.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
 // Keyword relevance is enforced client-side: sources sometimes return
@@ -7,7 +8,11 @@
   "use strict";
 
   var ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api";
-  var STOPWORDS = { the: 1, and: 1, for: 1, with: 1, job: 1, jobs: 1, remote: 1 };
+  var STOPWORDS = { the: 1, and: 1, for: 1, with: 1, job: 1, jobs: 1, remote: 1,
+    company: 1, companies: 1, hiring: 1, vacancy: 1, vacancies: 1 };
+  // Generic words a user adds around the real keyword ("mep company").
+  var GENERIC_QUERY_WORDS = { company: 1, companies: 1, job: 1, jobs: 1,
+    hiring: 1, vacancy: 1, vacancies: 1 };
 
   function stripHtml(html) {
     if (typeof html !== "string") return "";
@@ -95,6 +100,11 @@
   // (engineer ~ engineering, draftsman ~ drafting share "draft" via stem 5).
   function tokenHit(token, haystack) {
     if (!haystack) return false;
+    // Short tokens ("mep") must match as a whole word, otherwise they hit
+    // inside unrelated words: gameplay, homepage, Waermepumpe.
+    if (token.length <= 3) {
+      return new RegExp("(^|[^a-z0-9])" + token + "([^a-z0-9]|$)").test(haystack);
+    }
     if (haystack.indexOf(token) >= 0) return true;
     var stem = token.slice(0, Math.min(6, token.length - 1));
     return stem.length >= 5 && haystack.indexOf(stem) >= 0;
@@ -106,6 +116,7 @@
     var title = (job.title || "").toLowerCase();
     var cat = ((job.category || "") + " " + (job.tags || []).join(" ")).toLowerCase();
     var company = (job.company || "").toLowerCase();
+    var location = (job.location || "").toLowerCase();
     var desc = ((job.searchText || job.description || "")).toLowerCase();
     var score = 0, matched = 0;
     toks.forEach(function (t) {
@@ -113,7 +124,8 @@
       if (tokenHit(t, title)) s += 10;
       if (tokenHit(t, cat)) s += 6;
       if (tokenHit(t, company)) s += 4;
-      if (s === 0 && desc.indexOf(t) >= 0) s += 1; // description-only: exact token, lowest
+      if (tokenHit(t, location)) s += 6; // city/country search, e.g. "Dubai"
+      if (s === 0 && tokenHit(t, desc)) s += 1; // description-only match, lowest
       if (s > 0) matched++;
       score += s;
     });
@@ -232,6 +244,65 @@
     });
   }
 
+
+  // --- Companies hiring now (V0.20) ---
+  // The Companies page aggregates the same live listings by employer.
+  // Nothing is invented: a company appears only because a listing names it.
+  // Strip generic words so "mep company" searches "mep", keeping the
+  // user's own casing for the remaining words.
+  function cleanCompanyQuery(query) {
+    return String(query || "").split(/\s+/)
+      .filter(function (w) {
+        var key = w.toLowerCase().replace(/[^a-z0-9+#]/g, "");
+        return key && !GENERIC_QUERY_WORDS[key];
+      }).join(" ").trim();
+  }
+  // Token match for the local/manual directory: every meaningful token of
+  // the cleaned query must appear in the text (word-boundary for short
+  // tokens). Empty/generic-only query matches everything.
+  function tokenMatchText(text, query) {
+    var toks = tokens(cleanCompanyQuery(query));
+    if (!toks.length) return true;
+    var hay = String(text || "").toLowerCase();
+    return toks.every(function (t) { return tokenHit(t, hay); });
+  }
+  function companyKey(name) {
+    return String(name || "").toLowerCase().replace(/\s+/g, " ").trim()
+      .replace(/[.,]+$/, "");
+  }
+  // Group listings by company (case-insensitive). Locations/titles capped
+  // for display; count is the real number of matched listings found.
+  function aggregateCompanies(jobs, limit) {
+    var byKey = {}, order = [];
+    (jobs || []).forEach(function (job) {
+      var name = String(job.company || "").trim();
+      var key = companyKey(name);
+      if (!key || key === "company not named") return;
+      var c = byKey[key];
+      if (!c) {
+        c = byKey[key] = { name: name, count: 0, locations: [], titles: [],
+          sources: [], listings: [], latestPosted: "" };
+        order.push(c);
+      }
+      c.count++;
+      var loc = String(job.location || "").trim();
+      if (loc && c.locations.indexOf(loc) < 0 && c.locations.length < 4) c.locations.push(loc);
+      var title = String(job.title || "").trim();
+      if (title && c.titles.indexOf(title) < 0 && c.titles.length < 3) c.titles.push(title);
+      var source = String(job.source || "").trim();
+      if (source && c.sources.indexOf(source) < 0) c.sources.push(source);
+      if (job.url && c.listings.length < 3) {
+        c.listings.push({ title: title, url: job.url, source: source, location: loc });
+      }
+      if (String(job.posted || "") > c.latestPosted) c.latestPosted = String(job.posted || "");
+    });
+    order.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name);
+    });
+    return order.slice(0, limit || 60);
+  }
+
   // Fetch both sources; one failing must not hide the other.
   // remotiveFetch(query) is injected (AjuaRemotiveJobs.fetchJobs).
   function searchAll(keyword, remotiveFetch, options) {
@@ -281,6 +352,9 @@
     groupJobsByLocation: groupJobsByLocation,
     parseSkills: parseSkills,
     skillMatches: skillMatches,
+    cleanCompanyQuery: cleanCompanyQuery,
+    tokenMatchText: tokenMatchText,
+    aggregateCompanies: aggregateCompanies,
     searchAll: searchAll,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

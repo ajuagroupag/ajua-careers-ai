@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.19 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.20 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -90,6 +90,57 @@ async function searchLiveJobs(query,location){
     liveJobs.items=r.items;liveJobs.notices=r.notices;liveJobs.status='done';
   }catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
   if(page==='jobs')render();
+}
+// V0.20 Companies hiring now: aggregate the same live listings by
+// employer. Only companies named by a real listing are shown; contacts
+// are never invented. seq guards against stale async responses.
+const liveCompanies={query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false,seq:0};
+async function searchLiveCompanies(rawQuery){
+  const L=window.AjuaLiveJobs;
+  const query=L?L.cleanCompanyQuery(rawQuery):String(rawQuery||'').trim();
+  liveCompanies.started=true;
+  if(!query){
+    liveCompanies.query='';liveCompanies.status='error';
+    liveCompanies.error='Type a company, industry or city to search (for example engineering, AutoCAD or Dubai).';
+    liveCompanies.companies=[];liveCompanies.listings=0;
+    if(page==='companies')render();
+    return;
+  }
+  const seq=++liveCompanies.seq;
+  liveCompanies.query=query;liveCompanies.status='loading';liveCompanies.error='';liveCompanies.notices=[];
+  if(page==='companies')render();
+  try{
+    const r=await L.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{});
+    if(seq!==liveCompanies.seq)return; // a newer search superseded this one
+    liveCompanies.listings=r.items.length;
+    liveCompanies.companies=L.aggregateCompanies(r.items);
+    liveCompanies.notices=r.notices;liveCompanies.status='done';
+  }catch(e){
+    if(seq!==liveCompanies.seq)return;
+    liveCompanies.companies=[];liveCompanies.listings=0;liveCompanies.status='error';
+    liveCompanies.error=e.message||'Live company search failed.';
+  }
+  if(page==='companies')render();
+}
+function maybeAutoSearchLiveCompanies(){
+  // First open in cloud: search from the profile job title, else a
+  // sensible default, so the page shows real companies, not examples.
+  if(liveCompanies.started||liveCompanies.status!=='idle')return;
+  if(!cloudWorkspace&&!state.profile.title)return; // wait for profile load
+  liveCompanies.started=true;
+  const initial=cloudProfileField('jobTitle','title')||'engineering';
+  queueMicrotask(()=>{if(workspace==='cloud')searchLiveCompanies(initial);});
+}
+function liveCompanyCard(c){
+  const initials=c.name.split(' ').map(x=>x[0]||'').join('').slice(0,2);
+  const titles=c.listings.map(j=>'<li><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+'</a>'+(j.location?' <span class="muted">· '+esc(j.location)+'</span>':'')+'</li>').join('');
+  const first=c.listings[0];
+  return '<article class="panel compact-panel live-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+c.count+' open role(s) found'+(c.locations.length?' · '+esc(c.locations.join(' · ')):'')+'</p></div></div>'
+    +(c.sources.length?'<div class="tags">'+c.sources.map(src=>tag(src)).join('')+'</div>':'')
+    +(titles?'<ul class="live-company-roles">'+titles+'</ul>':'')
+    +'<div class="actions"><button type="button" class="btn" data-company-jobs="'+esc(c.name)+'">View jobs</button>'
+    +(first?'<a class="btn secondary" href="'+esc(first.url)+'" target="_blank" rel="noopener noreferrer">Open listing</a>':'')
+    +'</div></article>';
 }
 const applyLabel=j=>'Apply on '+esc(j.source||'Remotive');
 function liveJobCard(j){
@@ -205,6 +256,7 @@ function switchWorkspace(id){
   Object.assign(filters,{query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true});
   Object.assign(liveJobs,{query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
   Object.assign(askAi,{text:'',status:'idle',suggestions:null,error:''});
+  Object.assign(liveCompanies,{query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false});liveCompanies.seq++;
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
@@ -260,11 +312,42 @@ function companyCard(c){
   return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' · '+esc(c.industry||'Not specified')+'</p></div>'+tag(c.sample?'Fictional':'Manual / unverified')+'</div><p><strong>Preferred contact:</strong> '+esc(contact?contact.kind+' — '+contact.value:'None recorded')+'</p><p>Source: '+esc(c.source||'Not verified')+'</p><div class="actions">'+(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')+'</div></article>';
 }
 let companyQuery='';
+const companyMatches=(c,q)=>window.AjuaLiveJobs
+  ?window.AjuaLiveJobs.tokenMatchText([c.name,c.location,c.industry].join(' '),q)
+  :C.normalize([c.name,c.location,c.industry].join(' ')).includes(C.normalize(q));
+function savedCompaniesSection(cloud){
+  const pool=cloud?state.companies:allCompanies();
+  const list=pool.filter(c=>companyMatches(c,companyQuery));
+  const empty=cloud
+    ?(state.companies.length?'No saved companies match your search.':'No saved companies yet. Add one, or import a CSV — records stay on this device.')
+    :'No matching companies.';
+  return '<section class="panel"><div class="section-head"><h2>'+(cloud?'Your saved companies':'Local company directory')+'</h2>'+button('Add company','id="addcompany"')+'</div>'
+    +'<p class="muted">'+(cloud?'Companies you added yourself, stored on this device only. Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Manual entries stay unverified.'
+      :'Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.')+'</p>'
+    +'<form id="companysearch" class="toolbar">'+field('companyQuery',cloud?'Search your saved companies':'Company / location',companyQuery)+submit('Search')+'</form>'
+    +'<div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div>'
+    +'<div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">'+esc(empty)+'</div>')+'</div></section>';
+}
 function companiesPage(){
-  const list=allCompanies().filter(c=>C.normalize([c.name,c.location,c.industry].join(' ')).includes(C.normalize(companyQuery)));
-  return heading('Companies','Local company directory and contact evidence.',button('Add company','id="addcompany"'))+
-    notice('Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.')+
-    '<form id="companysearch" class="toolbar">'+field('companyQuery','Company / location',companyQuery)+submit('Search')+'</form><div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div><div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">No matching companies.</div>')+'</div>';
+  if(workspace!=='cloud'){
+    return heading('Companies','Local company directory and contact evidence.')+savedCompaniesSection(false);
+  }
+  maybeAutoSearchLiveCompanies();
+  const lc=liveCompanies;
+  let body='';
+  if(lc.status==='loading'||lc.status==='idle')body='<div class="empty">Loading companies hiring now…</div>';
+  else if(lc.status==='error')body='<div class="empty">'+esc(lc.error)+'</div>';
+  else if(lc.companies.length)body='<div class="section-head"><h2>'+lc.companies.length+' companies hiring now</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
+  else body='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d found in live listings right now. Our sources (Remotive, Arbeitnow) are remote- and Europe-heavy, so Gulf / MEP companies may be few. Try a broader search:</div>'
+    +'<div class="actions">'+['engineering','mechanical','draftsman'].map(k=>'<button type="button" class="btn secondary" data-company-suggest="'+k+'">Search '+k+'</button>').join('')+'</div>';
+  const notices=lc.notices&&lc.notices.length?notice(lc.notices.join(' ')):'';
+  return heading('Companies','Real companies hiring now, from live job listings.')
+    +'<section class="panel"><h2>Companies hiring now (from live listings)</h2>'
+    +'<p class="muted">Search a company name, industry or city. Companies appear only because a live listing names them — we never invent companies, contacts or careers pages. Coverage note: Remotive and Arbeitnow are remote- and Europe-heavy, so Gulf / MEP companies may be few.</p>'
+    +'<form id="livecompanysearch" class="toolbar">'+field('liveCompanyQuery','Company / industry / location (e.g. mep, engineering, AutoCAD, Dubai)',lc.query)+submit('Search companies')+'</form>'
+    +notices+body
+    +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>'
+    +savedCompaniesSection(true);
 }
 function applicationsPage(){
   if(workspace==='cloud')return heading('Applications','Track applications you submit on source sites. Synced to your cloud workspace.')+cloudApplicationsSection()+(state.applications.length?'<section class="panel"><h2>Local draft records</h2><p class="muted">Older device-only drafts. Nothing is sent from here.</p></section>':'');
@@ -588,6 +671,14 @@ async function handleClick(e){
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
   const filterBtn=e.target.closest('[data-connect-filter]');if(filterBtn&&filterBtn.dataset.connectFilter){byo.filter=filterBtn.dataset.connectFilter;byo.openPanel=null;render();return;}
   const connectBtn=e.target.closest('[data-connect-open]');if(connectBtn&&connectBtn.dataset.connectOpen){const cid=connectBtn.dataset.connectOpen;byo.openPanel=byo.openPanel===cid?null:cid;render();return;}
+  const companyBtn=e.target.closest('[data-company-jobs],[data-company-suggest]');
+  if(companyBtn&&companyBtn.dataset.companySuggest){await searchLiveCompanies(companyBtn.dataset.companySuggest);return;}
+  if(companyBtn&&companyBtn.dataset.companyJobs){
+    const name=companyBtn.dataset.companyJobs;
+    liveJobs.started=true;go('jobs');
+    await searchLiveJobs(name,'');
+    return;
+  }
   const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud],[data-byo-use],[data-byo-test],[data-byo-remove],[data-ask-keyword],[data-ask-location],[data-ai-summary]');
   if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','explainLive','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud','byoUse','byoTest','byoRemove','askKeyword','askLocation','aiSummary'].some(k=>cloudBtn.dataset[k])){
     try{
@@ -707,7 +798,7 @@ async function handleClick(e){
     else if(d.removeJob&&confirm('Remove this manual record? Tracked applications remain.')){mutate(n=>{n.jobs=n.jobs.filter(x=>x.id!==d.removeJob);n.saved=n.saved.filter(x=>x!==d.removeJob);});endModal();}
     else if(b.id==='addcompany'||d.editCompany)companyForm(d.editCompany);
     else if(d.removeCompany&&confirm('Remove this manual company record?')){mutate(n=>n.companies=n.companies.filter(x=>x.id!==d.removeCompany));render();}
-    else if(b.id==='import-companies')modal('<h2>Import company CSV</h2><p>Paste fictional CSV data (name and location required). Records stay in this browser.</p><form id="csvform">'+area('csv','CSV text','name,location,industry,website,hrEmail,careerEmail,mainEmail,careersUrl,source\n',8)+'<div class="field"><label for="csvfile">Or select CSV file</label><input id="csvfile" type="file" accept=".csv,text/csv"></div><div class="actions">'+close+submit('Import locally')+'</div></form>');
+    else if(b.id==='import-companies')modal('<h2>Import company CSV</h2><p>Paste '+(workspace==='cloud'?'':'fictional ')+'CSV data (name and location required). Records stay in this browser.</p><form id="csvform">'+area('csv','CSV text','name,location,industry,website,hrEmail,careerEmail,mainEmail,careersUrl,source\n',8)+'<div class="field"><label for="csvfile">Or select CSV file</label><input id="csvfile" type="file" accept=".csv,text/csv"></div><div class="actions">'+close+submit('Import locally')+'</div></form>');
     else if(b.id==='export-companies'){download('AJUA_demo_companies.csv',C.encodeCompanies(state.companies),'text/csv;charset=utf-8');toast('Local CSV prepared.');}
     else if(d.track){
       const j=all().find(x=>x.id===d.track);if(!j)return;if(j.status==='Expired')throw new Error('Expired listing cannot be prepared.');
@@ -787,6 +878,7 @@ async function handleSubmit(e){
       return;
     }
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'');return;}
+    if(id==='livecompanysearch'){await searchLiveCompanies(v.liveCompanyQuery||'');return;}
     if(id==='cloudappform'){
       const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,source:v.source||'',updatedAt:new Date().toISOString()};
       const rest=cloudData.applications.filter(x=>x.id!==item.id);
