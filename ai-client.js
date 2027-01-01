@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.12 - Frontend client for the AI gateway Edge Function.
+// AJUA Careers AI V0.18 - Frontend client for the AI gateway Edge Function.
 //
 // The Gemini API key NEVER ships to the browser. This client only sends the
 // signed-in user's Supabase session token to our own Edge Function
@@ -9,7 +9,7 @@
   "use strict";
 
   var FUNCTION_PATH = "/functions/v1/ai-gateway";
-  var ACTIONS = ["cv_draft", "match_explain"];
+  var ACTIONS = ["cv_draft", "match_explain", "search_suggest", "results_summary"];
 
   function notEnabledError() {
     var err = new Error("AI is not enabled yet. This feature will switch on once the AI gateway is deployed.");
@@ -78,6 +78,10 @@
       cvDraft: function (payload) { return call("cv_draft", payload); },
       // Explain how a job matches the supplied profile/resume facts.
       matchExplain: function (payload) { return call("match_explain", payload); },
+      // Turn a free-text request into search suggestions (never listings).
+      searchSuggest: function (payload) { return call("search_suggest", payload); },
+      // Summarize real listings already shown to the user.
+      resultsSummary: function (payload) { return call("results_summary", payload); },
     };
   }
 

@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.17 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.18 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,6 +49,39 @@ async function persistCloudApplications(items){
 // countries / remote below a clear divider.
 const liveJobs={query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false};
 const cloudProfileField=(cloudKey,localKey)=>(cloudWorkspace&&cloudWorkspace.profile&&cloudWorkspace.profile[cloudKey])||state.profile[localKey]||'';
+// V0.18 bring your own AI: user's own provider key stays encrypted on this
+// device (demo/byo-ai.js); built-in AJUA AI (Gemini gateway) is the default.
+const byo={status:null,loading:false};
+const askAi={text:'',status:'idle',suggestions:null,error:''};
+const byoClient=()=>window.AjuaByoAi?window.AjuaByoAi.createByoAi():null;
+async function loadByoStatus(){
+  if(byo.loading||!window.AjuaByoAi)return;
+  byo.loading=true;
+  try{byo.status=await byoClient().status();}catch(e){byo.status=null;}
+  byo.loading=false;
+  if(workspace==='cloud'&&['agents','jobs','dashboard','profile'].includes(page))render();
+}
+const activeAiId=()=>window.AjuaByoAi?window.AjuaByoAi.chooseActive(byo.status):null;
+const activeAiLabel=()=>window.AjuaByoAi?window.AjuaByoAi.activeLabel(byo.status):'AJUA AI (Gemini)';
+// One entry point for every AI feature: user's connected AI when active,
+// otherwise the built-in Gemini gateway. Returns plain text either way.
+async function runAiText(kind,payload){
+  const id=activeAiId();
+  if(id){
+    const B=window.AjuaByoAi;
+    const prompt=kind==='cv_draft'?B.buildCvDraftPrompt(payload)
+      :kind==='match_explain'?B.buildMatchExplainPrompt(payload)
+      :kind==='search_suggest'?B.buildSuggestPrompt(payload.request,payload)
+      :B.buildResultsSummaryPrompt(payload.jobs);
+    return byoClient().chat(id,prompt);
+  }
+  const client=window.AjuaAiClient.createAiClient();
+  const r=kind==='cv_draft'?await client.cvDraft(payload)
+    :kind==='match_explain'?await client.matchExplain(payload)
+    :kind==='search_suggest'?await client.searchSuggest(payload)
+    :await client.resultsSummary(payload);
+  return r.text||'';
+}
 async function searchLiveJobs(query,location){
   liveJobs.query=query||'';liveJobs.location=(location||'').trim();liveJobs.started=true;
   liveJobs.status='loading';liveJobs.error='';liveJobs.notices=[];render();
@@ -89,6 +122,23 @@ function maybeAutoSearchLiveJobs(){
   liveJobs.started=true;
   if(!liveJobs.query)liveJobs.query=cloudProfileField('jobTitle','title');
   queueMicrotask(()=>{if(workspace==='cloud')searchLiveJobs(liveJobs.query,liveJobs.location);});
+}
+function askAiSection(){
+  const sug=askAi.suggestions;
+  const chip=(label,attr)=>'<button type="button" class="btn secondary" '+attr+'>'+esc(label)+'</button>';
+  let body='';
+  if(askAi.status==='loading')body='<p class="muted">Asking '+esc(activeAiLabel())+' for search ideas\u2026</p>';
+  else if(askAi.status==='error')body=notice(askAi.error);
+  else if(sug){
+    body='<p class="muted">Tap a suggestion to search real listings:</p><div class="actions">'
+      +sug.keywords.map(k=>chip(k,'data-ask-keyword="'+esc(k)+'"')).join('')
+      +sug.skills.map(k=>chip('Skill: '+k,'data-ask-keyword="'+esc(k)+'"')).join('')
+      +sug.locations.map(l=>chip('In '+l,'data-ask-location="'+esc(l)+'"')).join('')
+      +(sug.keywords.length&&sug.locations.length?chip(sug.keywords[0]+' in '+sug.locations[0],'data-ask-keyword="'+esc(sug.keywords[0])+'" data-ask-location="'+esc(sug.locations[0])+'"'):'')
+      +'</div>';
+  }
+  const summary=liveJobs.items.length?'<div class="actions"><button type="button" class="btn secondary" data-ai-summary="1">AI summary of these results</button></div>':'';
+  return '<section class="panel"><h2>Ask your AI</h2><p class="muted">Describe the job you want in your own words, any language. Using: <b>'+esc(activeAiLabel())+'</b>. AI only suggests searches \u2014 it never invents listings; real jobs come from Remotive and Arbeitnow below.</p><form id="askaiform" class="toolbar">'+area('askText','What job are you looking for?',askAi.text,2)+submit('Ask your AI')+'</form>'+body+summary+'</section>';
 }
 function liveJobsSection(){
   const chips=['All','Remotive','Arbeitnow'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
@@ -154,6 +204,7 @@ function switchWorkspace(id){
   if($('#modal').open)$('#modal').close();
   Object.assign(filters,{query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true});
   Object.assign(liveJobs,{query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
+  Object.assign(askAi,{text:'',status:'idle',suggestions:null,error:''});
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
@@ -189,7 +240,7 @@ function dashboard(){
   const cloud=workspace==='cloud';
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
    '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>'+(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.')+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
-   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?'Gemini':'0',cloud?'Connected \u00b7 AI agents page':'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
+   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?'Using: '+activeAiLabel():'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
    (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live remote jobs via Remotive</div><div class="checkrow">✓ Saved jobs & applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
@@ -197,7 +248,7 @@ function jobsPage(){
   if(workspace==='cloud'){
     if(saved)return heading('Saved jobs','Review your shortlist.')+cloudSavedSection();
     maybeAutoSearchLiveJobs();
-    return heading('Find jobs','One search across live listings from Remotive and Arbeitnow.')+liveJobsSection();
+    return heading('Find jobs','One search across live listings from Remotive and Arbeitnow.')+askAiSection()+liveJobsSection();
   }
   const list=C.filterJobs(all().filter(j=>(!saved||state.saved.includes(j.id))&&!state.hidden.includes(j.id)),filters);
   return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
@@ -222,7 +273,7 @@ function applicationsPage(){
 }
 function profilePage(){
   const p=state.profile;
-  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">Using: '+esc(activeAiLabel())+'. AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
 }
 function backupActions(kind){
   return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
@@ -264,14 +315,42 @@ function storagePage(){
 function agentsPage(){
   if(workspace==='cloud'){
     const card=(icon,name,status,desc,actions)=>'<article class="agent"><div class="company-icon">'+esc(icon)+'</div><h3>'+esc(name)+'</h3><p><b>'+esc(status)+'</b></p><p>'+esc(desc)+'</p><div class="actions">'+actions+'</div></article>';
-    return heading('AI agents','Your connected AI for CV drafting and job-match explanations.')+
-     notice('AJUA AI runs on Gemini through our secure server gateway \u2014 your API key never reaches the browser. Free tier: up to 20 AI requests per hour. AI uses only your saved profile facts and never invents skills; review every output before using it.')+
+    const icons={gemini:'G',openai:'OA',claude:'C'};
+    const byoCard=id=>{
+      const P=window.AjuaByoAi.PROVIDERS[id];
+      const st=byo.status&&byo.status.providers[id];
+      const connected=!!(st&&st.connected);
+      const isActive=activeAiId()===id;
+      const status=isActive?'\u2713 Connected on this device \u00b7 currently active'
+        :connected?'\u2713 Connected on this device':'Not connected';
+      return '<article class="agent"><div class="company-icon">'+esc(icons[id])+'</div><h3>Your '+esc(P.label)+'</h3><p><b>'+esc(status)+'</b></p>'
+        +'<form class="byo-form" data-provider="'+id+'">'
+        +'<div class="field"><label for="byo-key-'+id+'">'+esc(P.label)+' API key</label><input id="byo-key-'+id+'" name="apiKey" type="password" autocomplete="off" placeholder="'+esc(connected?'Key saved on this device \u2014 paste to replace':P.keyHint)+'"></div>'
+        +'<div class="field"><label for="byo-model-'+id+'">Model</label><input id="byo-model-'+id+'" name="model" type="text" value="'+esc(st?st.model:P.defaultModel)+'"></div>'
+        +'<div class="actions"><button type="submit" class="btn">'+(connected?'Save key / model':'Connect your '+esc(P.label))+'</button></div></form>'
+        +(connected?'<div class="actions">'
+          +(isActive?'':'<button type="button" class="btn secondary" data-byo-use="'+id+'">Use this AI</button>')
+          +'<button type="button" class="btn secondary" data-byo-test="'+id+'">Test connection</button>'
+          +'<button type="button" class="btn danger" data-byo-remove="'+id+'">Remove key</button></div>':'')
+        +'</article>';
+    };
+    const sessionWarning=byo.status&&!byo.status.persistent
+      ?notice('This browser cannot store keys safely (IndexedDB/WebCrypto unavailable), so a connected key will work only until you close this tab. It is never saved in plaintext.')
+      :'';
+    const byoSection=window.AjuaByoAi
+      ?'<div class="section-head"><h2>Connect your AI</h2></div>'
+       +notice('Your key stays on this device, encrypted. It is never sent to our servers (Supabase) and never saved in plaintext. Calls go directly from your browser to the provider, and provider billing is yours. Remove the key anytime.')
+       +sessionWarning
+       +'<div class="agentgrid">'+['gemini','openai','claude'].map(byoCard).join('')+'</div>'
+      :notice('Connecting your own AI is unavailable in this browser.');
+    return heading('AI agents','Link your own AI, or use the built-in AJUA AI, for job search help, CV drafting and match explanations.')+
+     notice('Using: '+activeAiLabel()+'. AI uses only your saved profile facts and never invents skills or job listings; review every output before using it.')+
      '<div class="agentgrid">'+
-     card('AJ','AJUA AI (Gemini)','\u2713 Connected','Drafts your CV summary from your profile facts, and explains how a live job relates to those facts \u2014 including requirements with no supporting fact. No match percentage, no invented skills.',
-       '<button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Explain a job match','secondary'))+
-     card('OA','OpenAI','Not connected \u2014 coming later','OpenAI is not connected yet. Nothing is sent to OpenAI from your account.','<button type="button" class="btn secondary" disabled>Not connected</button>')+
-     card('C','Claude','Not connected \u2014 coming later','Claude is not connected yet. Nothing is sent to Anthropic from your account.','<button type="button" class="btn secondary" disabled>Not connected</button>')+
-     '</div><section class="panel"><h2>How to use</h2><p>1. Keep your profile facts up to date in Resume &amp; profile. 2. Use \u201cAI draft from my profile\u201d here or on the profile page. 3. On any live job, tap \u201cExplain match\u201d to see which of your facts relate to that job.</p></section>';
+     card('AJ','AJUA AI (Gemini)',activeAiId()?'Connected \u00b7 available':'\u2713 Connected \u00b7 currently active','Built in, free tier (up to 20 AI requests per hour) through our secure server gateway \u2014 no key needed. Drafts your CV summary, explains job matches, and suggests searches.',
+       '<button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Ask your AI / Explain a match','secondary')
+       +(activeAiId()?'<button type="button" class="btn secondary" data-byo-use="builtin">Use AJUA AI</button>':''))+
+     '</div>'+byoSection+
+     '<section class="panel"><h2>How to use</h2><p>1. Optionally connect your own Gemini, OpenAI or Claude key above and tap \u201cUse this AI\u201d. 2. On Find jobs, describe what you want in \u201cAsk your AI\u201d (any language) and tap a suggestion to search real listings. 3. Use \u201cAI draft from my profile\u201d here or on the profile page. 4. On any live job, tap \u201cExplain match\u201d.</p></section>';
   }
   return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
    '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
@@ -289,6 +368,7 @@ function adminPage(){
    '<div class="stats">'+[['Manual jobs',state.jobs.length],['Company records',state.companies.length],['Applications',state.applications.length],['Mock agents',state.agents.length]].map(([k,v])=>'<div class="stat"><span>'+esc(k)+'</span><strong>'+v+'</strong></div>').join('')+'</div><section class="panel"><h2>Local operational events</h2>'+ (state.events.length?'<div class="tablewrap"><table><thead><tr><th>Action</th><th>Local timestamp</th></tr></thead><tbody>'+state.events.map(e=>'<tr><td>'+esc(e.kind)+'</td><td>'+esc(e.at)+'</td></tr>').join('')+'</tbody></table></div>':'<p>No local events yet.</p>')+'</section>';
 }
 function render(){
+  if(workspace==='cloud'&&byo.status===null&&!byo.loading)loadByoStatus();
   const allowed=canWork()?pages:pages.filter(x=>['dashboard','jobs'].includes(x[0]));
   $('#nav').innerHTML='<div class="nav-caption">Workspace</div>'+allowed.map(([p,i,t])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"><span class="nav-icon">'+i+'</span>'+t+'</button>').join('');
   $('#crumb').textContent=pages.find(x=>x[0]===page)?.[2]||'Account';
@@ -457,25 +537,55 @@ function requireWork(){if(!canWork())throw new Error('Choose a local workspace.'
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
-  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud]');
-  if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','explainLive','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud'].some(k=>cloudBtn.dataset[k])){
+  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud],[data-byo-use],[data-byo-test],[data-byo-remove],[data-ask-keyword],[data-ask-location],[data-ai-summary]');
+  if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','explainLive','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud','byoUse','byoTest','byoRemove','askKeyword','askLocation','aiSummary'].some(k=>cloudBtn.dataset[k])){
     try{
       const client=window.AjuaSupabaseAuth.createClient();
       if(cloudBtn.dataset.cloudSignout){await client.signOut();cloudWorkspace=null;switchWorkspace('guest');toast('Signed out.');return;}
       if(cloudBtn.dataset.revokeDevice){await client.revokeDevice(cloudBtn.dataset.revokeDevice);await loadCloudWorkspace();render();toast('Device revoked.');return;}
       if(cloudBtn.dataset.aiDraft){
-        const result=await window.AjuaAiClient.createAiClient().cvDraft({profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
-        modal('<h2>AI draft</h2><p>Review before using. Built only from your supplied facts.</p><div class="panel">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
+        toast('Asking '+activeAiLabel()+'\u2026');
+        const text=await runAiText('cv_draft',{profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
+        modal('<h2>AI draft</h2><p>Using: '+esc(activeAiLabel())+'. Review before using. Built only from your supplied facts.</p><div class="panel" style="white-space:pre-wrap">'+esc(text||'')+'</div><div class="actions">'+close+'</div>');return;
+      }
+      if(cloudBtn.dataset.byoUse){
+        const id=cloudBtn.dataset.byoUse;
+        byo.status=await byoClient().setActive(id==='builtin'?null:id);
+        render();toast('Using: '+activeAiLabel()+'.');return;
+      }
+      if(cloudBtn.dataset.byoTest){
+        const id=cloudBtn.dataset.byoTest;
+        toast('Testing your '+window.AjuaByoAi.PROVIDERS[id].label+' connection\u2026');
+        await byoClient().testConnection(id);
+        toast('Connection works: your '+window.AjuaByoAi.PROVIDERS[id].label+' replied.');return;
+      }
+      if(cloudBtn.dataset.byoRemove){
+        const id=cloudBtn.dataset.byoRemove;
+        if(!confirm('Remove your '+window.AjuaByoAi.PROVIDERS[id].label+' key from this device?'))return;
+        byo.status=await byoClient().remove(id);
+        render();toast('Key removed from this device. Using: '+activeAiLabel()+'.');return;
+      }
+      if(cloudBtn.dataset.askKeyword||cloudBtn.dataset.askLocation){
+        await searchLiveJobs(cloudBtn.dataset.askKeyword||liveJobs.query,
+          cloudBtn.dataset.askLocation||liveJobs.location);
+        return;
+      }
+      if(cloudBtn.dataset.aiSummary){
+        if(!liveJobs.items.length)throw new Error('Search live jobs first.');
+        toast('Asking '+activeAiLabel()+' to summarize\u2026');
+        const jobs=liveJobs.items.slice(0,30).map(j=>({title:j.title,company:j.company,location:j.location,type:j.type,source:j.source||''}));
+        const text=await runAiText('results_summary',{jobs});
+        modal('<h2>AI summary of results</h2><p>Using: '+esc(activeAiLabel())+'. Based only on the listings shown; always check the original listing.</p><div class="panel" style="white-space:pre-wrap">'+esc(text||'')+'</div><div class="actions">'+close+'</div>');return;
       }
       if(cloudBtn.dataset.explainLive){
         const j=liveJobs.items.find(x=>x.id===cloudBtn.dataset.explainLive)||cloudData.saved.find(x=>x.id===cloudBtn.dataset.explainLive);
         if(!j)throw new Error('Listing no longer loaded. Search again.');
-        toast('Asking AJUA AI to explain this match\u2026');
-        const result=await window.AjuaAiClient.createAiClient().matchExplain({
+        toast('Asking '+activeAiLabel()+' to explain this match\u2026');
+        const text=await runAiText('match_explain',{
           profile:cloudWorkspace?cloudWorkspace.profile:state.profile,
           resumeText:selectedText(),
           job:{title:j.title,company:j.company,location:j.location,type:j.type,category:j.category,tags:j.tags||[],description:(j.searchText||j.description||'').slice(0,4000),source:j.source||''}});
-        modal('<h2>Match explanation</h2><p><b>'+esc(j.title)+'</b> \u00b7 '+esc(j.company)+' \u00b7 '+esc(j.location)+'</p><p>Based only on your supplied facts. Keyword overlap is not proof of qualification.</p><div class="panel" style="white-space:pre-wrap">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
+        modal('<h2>Match explanation</h2><p><b>'+esc(j.title)+'</b> \u00b7 '+esc(j.company)+' \u00b7 '+esc(j.location)+'</p><p>Using: '+esc(activeAiLabel())+'. Based only on your supplied facts. Keyword overlap is not proof of qualification.</p><div class="panel" style="white-space:pre-wrap">'+esc(text||'')+'</div><div class="actions">'+close+'</div>');return;
       }
       if(cloudBtn.dataset.saveLive){
         const j=liveJobs.items.find(x=>x.id===cloudBtn.dataset.saveLive);if(!j)throw new Error('Listing no longer loaded. Search again.');
@@ -590,6 +700,39 @@ async function handleSubmit(e){
   e.preventDefault();const f=e.target,id=f.getAttribute('id'),v=Object.fromEntries(new FormData(f));
   const owner=workspace;
   try{
+    if(f.classList&&f.classList.contains('byo-form')){
+      const provider=f.dataset.provider;
+      const apiKey=v.apiKey||'',model=v.model||'';
+      // Clear the key from the form immediately; it is never persisted
+      // anywhere except encrypted on this device.
+      if(f.elements&&f.elements.apiKey)f.elements.apiKey.value='';
+      delete v.apiKey;
+      const connected=byo.status&&byo.status.providers[provider]&&byo.status.providers[provider].connected;
+      byo.status=apiKey.trim()
+        ?await byoClient().connect(provider,apiKey,model)
+        :connected?await byoClient().updateModel(provider,model)
+        :await byoClient().connect(provider,apiKey,model);
+      render();
+      toast('Your '+window.AjuaByoAi.PROVIDERS[provider].label+' key is saved encrypted on this device only. Using: '+activeAiLabel()+'.');
+      return;
+    }
+    if(id==='askaiform'){
+      askAi.text=v.askText||'';
+      if(!askAi.text.trim())throw new Error('Describe the job you are looking for first.');
+      askAi.status='loading';askAi.error='';askAi.suggestions=null;render();
+      try{
+        const text=await runAiText('search_suggest',{request:askAi.text,
+          profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
+        askAi.suggestions=window.AjuaByoAi.parseSuggestions(text);
+        askAi.status='done';
+      }catch(err){
+        askAi.status='error';
+        askAi.error=(err.message||'AI search help failed.')
+          +(activeAiId()?'':' If this keeps failing, connect your own AI on the AI agents page.');
+      }
+      if(page==='jobs')render();
+      return;
+    }
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'');return;}
     if(id==='cloudappform'){
       const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,source:v.source||'',updatedAt:new Date().toISOString()};

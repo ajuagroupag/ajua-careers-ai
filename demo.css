@@ -21,3 +21,8 @@
 .live-group-head{margin-top:22px}
 .live-location-divider{border-top:3px solid #2854cd;margin:30px 0 6px;padding-top:0;position:relative;text-align:center}
 .live-location-divider span{display:inline-block;transform:translateY(-50%);background:#fff;padding:2px 14px;border:2px solid #2854cd;border-radius:999px;color:#2854cd;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+/* V0.18 connect-your-AI cards + Ask your AI panel */
+.agent .byo-form .field{margin-bottom:10px}
+.agent .byo-form input{width:100%}
+#askaiform{align-items:end}
+#askaiform .field{flex:1;min-width:min(320px,100%);margin:0}

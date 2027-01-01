@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://zcvcbogbyywpwoigifdu.supabase.co https://remotive.com https://www.arbeitnow.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://zcvcbogbyywpwoigifdu.supabase.co https://remotive.com https://www.arbeitnow.com https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com; object-src 'none'; base-uri 'none'">
 <title>AJUA Careers AI — Privacy policy</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#12233d"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="demo.css?v=17">
+<link rel="stylesheet" href="demo.css?v=18">
 <style>
   .legal-main{max-width:760px;margin:40px auto;padding:0 20px;width:100%}
   .legal-main h2{margin-top:28px}
@@ -18,7 +18,7 @@
 <div class="shell">
   <aside>
     <a class="brand" href="index.html#dashboard"><span class="mark">A</span><span>AJUA<span class="brand-sub">CAREERS AI</span></span></a>
-    <div class="workspace"><span class="avatar">AJ</span><div><b>AJUA GROUP</b><small>Private beta · V0.17</small></div></div>
+    <div class="workspace"><span class="avatar">AJ</span><div><b>AJUA GROUP</b><small>Private beta · V0.18</small></div></div>
     <nav>
       <div class="nav-caption">Workspace</div>
       <a class="nav-button" href="index.html#dashboard"><span class="nav-icon">⌂</span>Overview</a>
@@ -52,7 +52,10 @@
         <p>Cloud storage is limited to a <b>1 MB quota</b> per account. Row-level security means your records are accessible only to your own signed-in account.</p>
 
         <h2>AI processing</h2>
-        <p>When AI features are enabled, the profile facts and reviewed text you submit for a draft or match explanation are sent to <b>Google Gemini</b> to generate the result. AI is instructed to use only the facts you supplied and never to invent skills or experience. Nothing is sent to the AI provider unless you use an AI feature. Until the AI gateway is deployed, AI features are switched off and no data is sent.</p>
+        <p>When AI features are enabled, the profile facts and reviewed text you submit for a draft or match explanation are sent to <b>Google Gemini</b> to generate the result. AI is instructed to use only the facts you supplied and never to invent skills or experience. Nothing is sent to the AI provider unless you use an AI feature. AI search help only suggests search terms; it never invents job listings, and real listings always come from the job sources below.</p>
+
+        <h2>Connect your own AI (optional)</h2>
+        <p>You may link your own <b>Gemini, OpenAI or Claude</b> API key on the AI agents page. Your key is stored <b>only on your device, encrypted</b> (WebCrypto AES-GCM with a non-extractable device key in IndexedDB). It is <b>never sent to our servers</b>, never stored in our cloud database, and never saved in plaintext. When you use an AI feature with your connected AI, your browser calls that provider directly with your key, and any provider charges are billed to your own provider account. You can remove the key from the device at any time on the AI agents page; clearing your browser site data also deletes it. The profile facts or reviewed text needed for the feature you use are sent to your chosen provider for that request.</p>
 
         <h2>Job listings</h2>
         <p>Live remote job listings are provided by <b>Remotive and Arbeitnow</b> (remotive.com). Your search keywords are sent to Remotive and Arbeitnow to fetch results. Applying opens the listing on Remotive and Arbeitnow or the employer's site, where their own privacy policies apply. We do not send your profile or CV to Remotive and Arbeitnow or to employers.</p>
