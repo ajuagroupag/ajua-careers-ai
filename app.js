@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.13 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.14 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,40 +43,50 @@ async function persistCloudApplications(items){
   const r=await cloudSync().saveApplications(items,cloudData.applicationsRevision);
   cloudData.applications=r.items;cloudData.applicationsRevision=r.revision;cloudData.status='done';cloudData.error='';
 }
-// V0.12 live jobs (Remotive) state for signed-in cloud users.
-const liveJobs={query:'',status:'idle',items:[],error:''};
+// V0.14 live jobs (Remotive + Arbeitnow, relevance-filtered) for cloud users.
+const liveJobs={query:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All'};
 async function searchLiveJobs(query){
-  liveJobs.query=query;liveJobs.status='loading';liveJobs.error='';render();
-  try{liveJobs.items=await window.AjuaRemotiveJobs.fetchJobs(query);liveJobs.status='done';}
-  catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
+  liveJobs.query=query;liveJobs.status='loading';liveJobs.error='';liveJobs.notices=[];render();
+  try{
+    const r=await window.AjuaLiveJobs.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}));
+    liveJobs.items=r.items;liveJobs.notices=r.notices;liveJobs.status='done';
+  }catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
   if(page==='jobs')render();
 }
+const applyLabel=j=>'Apply on '+esc(j.source||'Remotive');
 function liveJobCard(j){
   const saved=cloudData.saved.some(x=>x.id===j.id);
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+tag('Remote')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a></div></article>';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
 }
 function cloudSavedSection(){
   if(cloudData.status==='error')return '<section class="panel"><h2>Saved live jobs</h2>'+notice(cloudData.error)+'</section>';
   const items=cloudData.saved;
-  return '<section class="panel"><h2>Saved live jobs</h2><p class="muted">Synced to your cloud workspace. Applying opens the listing on the source site.</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No saved live jobs yet. Use the star on a live listing to save it here.</div>')+'</section>';
+  return '<section class="panel"><h2>Saved live jobs</h2><p class="muted">Synced to your cloud workspace. Applying opens the listing on the source site.</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No saved live jobs yet. Use the star on a live listing to save it here.</div>')+'</section>';
 }
 function cloudApplicationsSection(){
   const head='<div class="section-head"><h2>Tracked applications</h2>'+button('Add application','data-add-cloud-app="1"')+'</div><p class="muted">Synced to your cloud workspace. Tracking only — nothing is sent from here; apply on the source site.</p>';
   if(cloudData.status==='error')return '<section class="panel">'+head+notice(cloudData.error)+'</section>';
   const items=cloudData.applications;
-  return '<section class="panel">'+head+(items.length?'<div class="tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+items.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+(a.url?' · <a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Listing</a>':'')+'</p>'+(a.notes?'<p class="muted">'+esc(a.notes)+'</p>':'')+'</td><td>'+tag(a.status)+'</td><td>'+esc(a.date||'—')+'</td><td><div class="actions">'+button('Edit','data-edit-cloud-app="'+esc(a.id)+'"','secondary')+button('Delete','data-delete-cloud-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No tracked applications yet. Add one, or track a saved/live job.</div>')+'</section>';
+  return '<section class="panel">'+head+(items.length?'<div class="tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+items.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+(a.url?' · <a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Listing</a>':'')+'</p>'+(a.notes?'<p class="muted">'+esc(a.notes)+'</p>':'')+'</td><td>'+tag(a.status)+(a.source?' '+tag(a.source):'')+'</td><td>'+esc(a.date||'—')+'</td><td><div class="actions">'+button('Edit','data-edit-cloud-app="'+esc(a.id)+'"','secondary')+button('Delete','data-delete-cloud-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No tracked applications yet. Add one, or track a saved/live job.</div>')+'</section>';
 }
 function cloudAppForm(a){
   a=a||{};
-  modal('<h2>'+esc(a.id?'Edit application':'Add application')+'</h2><form id="cloudappform"><input type="hidden" name="recordId" value="'+esc(a.id||'')+'">'+field('title','Job title',a.title,'text','required maxlength="300"')+field('company','Company',a.company,'text','maxlength="300"')+field('url','Job link (optional)',a.url,'url')+select('status','Status',window.AjuaCloudSync.APPLICATION_STATUSES,a.status||'Planned')+field('date','Date applied / planned',a.date,'date')+area('notes','Notes',a.notes,3)+'<div class="actions">'+close+submit('Save to cloud')+'</div></form>');
+  modal('<h2>'+esc(a.id?'Edit application':'Add application')+'</h2><form id="cloudappform"><input type="hidden" name="recordId" value="'+esc(a.id||'')+'"><input type="hidden" name="source" value="'+esc(a.source||'')+'">'+field('title','Job title',a.title,'text','required maxlength="300"')+field('company','Company',a.company,'text','maxlength="300"')+field('url','Job link (optional)',a.url,'url')+select('status','Status',window.AjuaCloudSync.APPLICATION_STATUSES,a.status||'Planned')+field('date','Date applied / planned',a.date,'date')+area('notes','Notes',a.notes,3)+'<div class="actions">'+close+submit('Save to cloud')+'</div></form>');
 }
 function liveJobsSection(){
+  const chips=['All','Remotive','Arbeitnow'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
   let body='';
-  if(liveJobs.status==='loading')body='<div class="empty">Loading live remote jobs…</div>';
+  if(liveJobs.status==='loading')body='<div class="empty">Loading live jobs\u2026</div>';
   else if(liveJobs.status==='error')body='<div class="empty">'+esc(liveJobs.error)+'</div>';
-  else if(liveJobs.status==='done')body=liveJobs.items.length?'<div class="jobs">'+liveJobs.items.map(liveJobCard).join('')+'</div>':'<div class="empty">No live remote jobs matched. Try a different keyword.</div>';
-  else body='<div class="empty">Search live remote jobs from around the world.</div>';
-  return '<section class="panel"><h2>Live remote jobs</h2><p class="muted">Real listings, updated by the source. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+submit('Search live jobs')+'</form>'+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a></p></section>';
+  else if(liveJobs.status==='done'){
+    const items=liveJobs.sourceFilter==='All'?liveJobs.items:liveJobs.items.filter(j=>(j.source||'Remotive')===liveJobs.sourceFilter);
+    if(items.length)body='<div class="jobs">'+items.map(liveJobCard).join('')+'</div>';
+    else if(liveJobs.items.length)body='<div class="empty">No '+esc(liveJobs.sourceFilter)+' jobs in these results. Try the All filter.</div>';
+    else body='<div class="empty">No matching live jobs for \''+esc(liveJobs.query)+'\' right now. Try a broader keyword (e.g. engineer, designer, AutoCAD) or check again later \u2014 new listings arrive daily.</div>';
+  }
+  else body='<div class="empty">Search live jobs from around the world.</div>';
+  const notices=liveJobs.notices&&liveJobs.notices.length?notice(liveJobs.notices.join(' ')):'';
+  return '<section class="panel"><h2>Live jobs</h2><p class="muted">Real listings, updated by the sources. Only jobs matching your keyword are shown. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="Filter by source">'+chips+'</div>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
@@ -405,6 +415,7 @@ function download(name,data,type){const url=URL.createObjectURL(data instanceof 
 function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
+  const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
   const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud]');
   if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud'].some(k=>cloudBtn.dataset[k])){
     try{
@@ -429,7 +440,7 @@ async function handleClick(e){
         const id=cloudBtn.dataset.trackLive||cloudBtn.dataset.trackSaved;
         const j=liveJobs.items.find(x=>x.id===id)||cloudData.saved.find(x=>x.id===id);
         if(!j)throw new Error('Listing no longer loaded. Search again.');
-        cloudAppForm({id:'app-'+j.id,title:j.title,company:j.company,url:j.url,status:'Planned',date:new Date().toISOString().slice(0,10),notes:''});return;
+        cloudAppForm({id:'app-'+j.id,title:j.title,company:j.company,url:j.url,source:j.source||'',status:'Planned',date:new Date().toISOString().slice(0,10),notes:''});return;
       }
       if(cloudBtn.dataset.addCloudApp){cloudAppForm(null);return;}
       if(cloudBtn.dataset.editCloudApp){
@@ -530,7 +541,7 @@ async function handleSubmit(e){
   try{
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'');return;}
     if(id==='cloudappform'){
-      const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,updatedAt:new Date().toISOString()};
+      const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,source:v.source||'',updatedAt:new Date().toISOString()};
       const rest=cloudData.applications.filter(x=>x.id!==item.id);
       await persistCloudApplications([item,...rest]);
       endModal();toast('Application saved to cloud.');return;

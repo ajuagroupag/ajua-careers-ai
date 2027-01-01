@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.12 - Live remote jobs via the Remotive public API.
+// AJUA Careers AI V0.14 - Live remote jobs via the Remotive public API.
 // Browser-safe: no API key. Remotive sends CORS "*", so this works from
 // GitHub Pages. Listings belong to Remotive; always link back to the source
 // and show the "Jobs via Remotive" attribution in the UI.
@@ -88,10 +88,13 @@
         : "Remote",
       type: formatType(raw.job_type),
       category: typeof raw.category === "string" ? raw.category : "",
+      tags: Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === "string"; }) : [],
       salary: typeof raw.salary === "string" ? raw.salary.trim() : "",
       posted: posted,
       url: url,
       description: excerpt(stripHtml(raw.description)),
+      searchText: stripHtml(raw.description),
+      remote: true,
       source: "Remotive",
       live: true,
     };

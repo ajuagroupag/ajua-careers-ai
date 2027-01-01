@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.13 - cloud sync for saved jobs + application tracking.
+// AJUA Careers AI V0.14 - cloud sync for saved jobs + application tracking.
 // Talks to the narrow RPCs from migration 005 via the Supabase auth client.
 // If the migration has not been applied yet, calls fail with a friendly
 // "Cloud sync updating" error so local use keeps working.
@@ -60,6 +60,7 @@
       status: status,
       date: /^\d{4}-\d{2}-\d{2}$/.test(app.date || "") ? app.date : "",
       notes: text(app.notes, 5000),
+      source: text(app.source, 50),
       updatedAt: text(app.updatedAt, 40),
     };
   }

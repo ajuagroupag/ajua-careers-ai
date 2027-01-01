@@ -1,10 +1,10 @@
-// AJUA Careers AI V0.13 service worker.
+// AJUA Careers AI V0.14 service worker.
 // Caches the app shell only (same-origin static files). API responses
-// (Supabase, Remotive, AI gateway) are never cached: anything cross-origin
+// (Supabase, Remotive, Arbeitnow, AI gateway) are never cached: anything cross-origin
 // or non-GET goes straight to the network.
 "use strict";
 
-var CACHE = "ajua-careers-shell-v013";
+var CACHE = "ajua-careers-shell-v014";
 var SHELL = [
   "./",
   "./index.html",
@@ -20,6 +20,7 @@ var SHELL = [
   "./device-backup.js",
   "./supabase-auth.js",
   "./remotive-jobs.js",
+  "./live-jobs.js",
   "./ai-client.js",
   "./cloud-sync.js",
   "./app.js",

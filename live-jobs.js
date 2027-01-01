@@ -1,0 +1,189 @@
+// AJUA Careers AI V0.14 - Unified live jobs: Remotive + Arbeitnow.
+// Both APIs are keyless and send CORS "*", so the browser calls them
+// directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
+// Keyword relevance is enforced client-side: sources sometimes return
+// unrelated listings for a search term, and we never show those as matches.
+(function (global) {
+  "use strict";
+
+  var ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api";
+  var STOPWORDS = { the: 1, and: 1, for: 1, with: 1, job: 1, jobs: 1, remote: 1 };
+
+  function stripHtml(html) {
+    if (typeof html !== "string") return "";
+    return html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+      .replace(/\s+/g, " ").trim();
+  }
+  function excerpt(text, max) {
+    var t = typeof text === "string" ? text : "";
+    var limit = max || 240;
+    return t.length <= limit ? t : t.slice(0, limit).replace(/\s+\S*$/, "") + "…";
+  }
+  function safeUrl(url) {
+    if (typeof url !== "string") return "";
+    try {
+      var p = new URL(url);
+      return p.protocol === "https:" || p.protocol === "http:" ? url : "";
+    } catch (e) { return ""; }
+  }
+
+  // --- Arbeitnow mapping (same shape as Remotive jobs) ---
+  function mapArbeitnowJob(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var title = typeof raw.title === "string" ? raw.title.trim() : "";
+    var url = safeUrl(raw.url);
+    if (!title || !url) return null;
+    var posted = "";
+    if (typeof raw.created_at === "number" && raw.created_at > 0) {
+      posted = new Date(raw.created_at * 1000).toISOString().slice(0, 10);
+    } else if (typeof raw.created_at === "string") {
+      var d = new Date(raw.created_at);
+      if (!Number.isNaN(d.getTime())) posted = d.toISOString().slice(0, 10);
+    }
+    var types = Array.isArray(raw.job_types) ? raw.job_types.filter(Boolean) : [];
+    var tags = Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === "string"; }) : [];
+    var description = stripHtml(raw.description);
+    return {
+      id: "arbeitnow-" + String(raw.slug || url),
+      title: title,
+      company: typeof raw.company_name === "string" && raw.company_name.trim()
+        ? raw.company_name.trim() : "Company not named",
+      location: typeof raw.location === "string" && raw.location.trim()
+        ? raw.location.trim() : (raw.remote ? "Remote" : "Location not stated"),
+      type: types.length ? types.join(", ") : (raw.remote ? "Remote" : "Full Time"),
+      category: tags.length ? tags[0] : "",
+      tags: tags,
+      salary: "",
+      posted: posted,
+      url: url,
+      description: excerpt(description),
+      searchText: description,
+      remote: !!raw.remote,
+      source: "Arbeitnow",
+      live: true,
+    };
+  }
+  function mapArbeitnowResponse(data) {
+    var jobs = data && Array.isArray(data.data) ? data.data : [];
+    return jobs.map(mapArbeitnowJob).filter(Boolean);
+  }
+  function fetchArbeitnow(options) {
+    options = options || {};
+    var fetchImpl = options.fetch || global.fetch;
+    if (typeof fetchImpl !== "function") {
+      return Promise.reject(new Error("Arbeitnow is not available in this browser."));
+    }
+    return fetchImpl(ARBEITNOW_URL, { method: "GET", headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("Arbeitnow job search failed (" + res.status + ").");
+        return res.json();
+      }).then(mapArbeitnowResponse);
+  }
+
+  // --- Relevance ---
+  function tokens(keyword) {
+    return String(keyword || "").toLowerCase().split(/[^a-z0-9+#]+/)
+      .filter(function (t) { return t.length > 2 && !STOPWORDS[t]; });
+  }
+  // Loose token match: exact, substring, or shared 6-char stem
+  // (engineer ~ engineering, draftsman ~ drafting share "draft" via stem 5).
+  function tokenHit(token, haystack) {
+    if (!haystack) return false;
+    if (haystack.indexOf(token) >= 0) return true;
+    var stem = token.slice(0, Math.min(6, token.length - 1));
+    return stem.length >= 5 && haystack.indexOf(stem) >= 0;
+  }
+  // Score: title 10, category/tags 6, company 4, description 1 per token.
+  function relevance(job, keyword) {
+    var toks = tokens(keyword);
+    if (!toks.length) return 1; // no keyword: everything is a match
+    var title = (job.title || "").toLowerCase();
+    var cat = ((job.category || "") + " " + (job.tags || []).join(" ")).toLowerCase();
+    var company = (job.company || "").toLowerCase();
+    var desc = ((job.searchText || job.description || "")).toLowerCase();
+    var score = 0, matched = 0;
+    toks.forEach(function (t) {
+      var s = 0;
+      if (tokenHit(t, title)) s += 10;
+      if (tokenHit(t, cat)) s += 6;
+      if (tokenHit(t, company)) s += 4;
+      if (s === 0 && desc.indexOf(t) >= 0) s += 1; // description-only: exact token, lowest
+      if (s > 0) matched++;
+      score += s;
+    });
+    // Require at least half the keyword tokens to match somewhere.
+    if (matched < Math.ceil(toks.length / 2)) return 0;
+    return score;
+  }
+  function filterRelevant(jobs, keyword) {
+    return (jobs || [])
+      .map(function (j) { return { job: j, score: relevance(j, keyword) }; })
+      .filter(function (x) { return x.score > 0; })
+      .sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return String(b.job.posted || "").localeCompare(String(a.job.posted || ""));
+      })
+      .map(function (x) { return x.job; });
+  }
+
+  // --- Merge both sources, dedupe by normalized title+company ---
+  function dedupeKey(job) {
+    return (job.title + "|" + job.company).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function mergeJobs(lists, keyword) {
+    var seen = {}, out = [];
+    (lists || []).forEach(function (list) {
+      (list || []).forEach(function (job) {
+        var key = dedupeKey(job);
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push(job);
+      });
+    });
+    return filterRelevant(out, keyword).slice(0, 60);
+  }
+
+  // Fetch both sources; one failing must not hide the other.
+  // remotiveFetch(query) is injected (AjuaRemotiveJobs.fetchJobs).
+  function searchAll(keyword, remotiveFetch, options) {
+    options = options || {};
+    var jobs = [], notices = [];
+    var tasks = [];
+    if (typeof remotiveFetch === "function") {
+      tasks.push(remotiveFetch(keyword).then(
+        function (items) { jobs.push(items); },
+        function () { notices.push("Remotive is unavailable right now."); }
+      ));
+    }
+    tasks.push(fetchArbeitnow(options).then(
+      function (items) { jobs.push(items); },
+      function () { notices.push("Arbeitnow is unavailable right now."); }
+    ));
+    return Promise.all(tasks).then(function () {
+      if (!jobs.length) {
+        throw new Error("Live job sources are unavailable right now. Try again shortly.");
+      }
+      return { items: mergeJobs(jobs, keyword), notices: notices };
+    });
+  }
+
+  var api = {
+    ARBEITNOW_URL: ARBEITNOW_URL,
+    mapArbeitnowJob: mapArbeitnowJob,
+    mapArbeitnowResponse: mapArbeitnowResponse,
+    fetchArbeitnow: fetchArbeitnow,
+    tokens: tokens,
+    relevance: relevance,
+    filterRelevant: filterRelevant,
+    mergeJobs: mergeJobs,
+    searchAll: searchAll,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.AjuaLiveJobs = api;
+})(typeof window !== "undefined" ? window : globalThis);
