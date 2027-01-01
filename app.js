@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.12 — separate unpublished loopback demo based on V0.3 frontend. */
+/* AJUA Careers AI V0.13 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,6 +21,28 @@ const filters={query:'',region:'',category:'',type:'',workMode:'',sort:'newest',
 const canWork=()=>['demo-a','demo-b','cloud'].includes(workspace);
 const cloudSession=()=>{try{return window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient().currentSession():null;}catch(e){return null;}};
 let cloudWorkspace=null;
+// V0.13 cloud collections (saved live jobs + application tracking).
+const cloudData={saved:[],savedRevision:0,applications:[],applicationsRevision:0,status:'idle',error:''};
+const cloudSync=()=>window.AjuaCloudSync.createCloudSync(window.AjuaSupabaseAuth.createClient());
+async function loadCloudData(){
+  if(workspace!=='cloud')return;
+  try{
+    const sync=cloudSync();
+    const [saved,apps]=await Promise.all([sync.getSavedJobs(),sync.getApplications()]);
+    cloudData.saved=saved.items;cloudData.savedRevision=saved.revision;
+    cloudData.applications=apps.items;cloudData.applicationsRevision=apps.revision;
+    cloudData.status='done';cloudData.error='';
+  }catch(e){cloudData.status='error';cloudData.error=e.message||'Cloud sync unavailable.';}
+  render();
+}
+async function persistCloudSaved(items){
+  const r=await cloudSync().saveSavedJobs(items,cloudData.savedRevision);
+  cloudData.saved=r.items;cloudData.savedRevision=r.revision;cloudData.status='done';cloudData.error='';
+}
+async function persistCloudApplications(items){
+  const r=await cloudSync().saveApplications(items,cloudData.applicationsRevision);
+  cloudData.applications=r.items;cloudData.applicationsRevision=r.revision;cloudData.status='done';cloudData.error='';
+}
 // V0.12 live jobs (Remotive) state for signed-in cloud users.
 const liveJobs={query:'',status:'idle',items:[],error:''};
 async function searchLiveJobs(query){
@@ -30,7 +52,23 @@ async function searchLiveJobs(query){
   if(page==='jobs')render();
 }
 function liveJobCard(j){
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+tag('Remote')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a></div></article>';
+  const saved=cloudData.saved.some(x=>x.id===j.id);
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+tag('Remote')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a></div></article>';
+}
+function cloudSavedSection(){
+  if(cloudData.status==='error')return '<section class="panel"><h2>Saved live jobs</h2>'+notice(cloudData.error)+'</section>';
+  const items=cloudData.saved;
+  return '<section class="panel"><h2>Saved live jobs</h2><p class="muted">Synced to your cloud workspace. Applying opens the listing on the source site.</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No saved live jobs yet. Use the star on a live listing to save it here.</div>')+'</section>';
+}
+function cloudApplicationsSection(){
+  const head='<div class="section-head"><h2>Tracked applications</h2>'+button('Add application','data-add-cloud-app="1"')+'</div><p class="muted">Synced to your cloud workspace. Tracking only — nothing is sent from here; apply on the source site.</p>';
+  if(cloudData.status==='error')return '<section class="panel">'+head+notice(cloudData.error)+'</section>';
+  const items=cloudData.applications;
+  return '<section class="panel">'+head+(items.length?'<div class="tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+items.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+(a.url?' · <a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Listing</a>':'')+'</p>'+(a.notes?'<p class="muted">'+esc(a.notes)+'</p>':'')+'</td><td>'+tag(a.status)+'</td><td>'+esc(a.date||'—')+'</td><td><div class="actions">'+button('Edit','data-edit-cloud-app="'+esc(a.id)+'"','secondary')+button('Delete','data-delete-cloud-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No tracked applications yet. Add one, or track a saved/live job.</div>')+'</section>';
+}
+function cloudAppForm(a){
+  a=a||{};
+  modal('<h2>'+esc(a.id?'Edit application':'Add application')+'</h2><form id="cloudappform"><input type="hidden" name="recordId" value="'+esc(a.id||'')+'">'+field('title','Job title',a.title,'text','required maxlength="300"')+field('company','Company',a.company,'text','maxlength="300"')+field('url','Job link (optional)',a.url,'url')+select('status','Status',window.AjuaCloudSync.APPLICATION_STATUSES,a.status||'Planned')+field('date','Date applied / planned',a.date,'date')+area('notes','Notes',a.notes,3)+'<div class="actions">'+close+submit('Save to cloud')+'</div></form>');
 }
 function liveJobsSection(){
   let body='';
@@ -42,7 +80,7 @@ function liveJobsSection(){
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
-      render();}catch(e){cloudWorkspace=null;}}
+      render();loadCloudData();}catch(e){cloudWorkspace=null;}}
 const workspaceLabel=()=>{const session=cloudSession();if(session&&session.user&&session.user.email)return session.user.email;return {'guest':'Guest preview','demo-a':'Fictional workspace A','demo-b':'Fictional workspace B','legacy':'Existing local draft'}[workspace];};
 const all=()=>[...state.jobs,...samples];
 const allCompanies=()=>[...state.companies,...sampleCompanies];
@@ -112,16 +150,18 @@ function jobCard(j){
   return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+'</div><div class="tags">'+tag(j.type)+tag(j.category)+tag(j.sample?'Fictional listing':'Manual / unverified')+(j.status==='Expired'?tag('Expired'):'')+(j.workMode?tag(j.workMode):'')+(m?.score!=null?tag(m.score+'% keyword match'):'')+'</div></div><div class="job-actions">'+(canWork()?'<button type="button" class="bookmark '+(saved?'saved':'')+'" data-save="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button>':'')+button('View','data-view="'+esc(j.id)+'"','secondary')+'</div></article>';
 }
 function dashboard(){
-  return heading('Overview','Manage your career search in a local development workspace.',nav('jobs','Find jobs'))+
-   '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>Fictional job discovery, device-only resumes and clearly labeled simulations. Nothing is sent or connected.</p>'+nav(canWork()?'agents':'jobs',canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
-   '<div class="stats">'+[['Saved jobs',state.saved.length,'Local shortlist'],['Applications',state.applications.length,'Local tracking only'],['AI configurations',state.agents.length,'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
-   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Development status</h2><p>Use non-sensitive test data. Real account access, live sources and outbound applications are disabled.</p><div class="checkrow">✓ Local prototype</div><div class="checkrow">✓ Mock workflows</div><div class="checkrow">○ Local backend demo — explicit sync</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>';
+  const cloud=workspace==='cloud';
+  return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
+   '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>'+(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.')+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
+   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI configurations',state.agents.length,cloud?'AI draft in Resume & profile':'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
+   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live remote jobs via Remotive</div><div class="checkrow">✓ Saved jobs & applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
   const saved=page==='saved';const list=C.filterJobs(all().filter(j=>(!saved||state.saved.includes(j.id))&&!state.hidden.includes(j.id)),filters);
   const live=workspace==='cloud'&&!saved;
   return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':live?'Live remote listings plus your local records.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
-    (live?liveJobsSection():notice('Fictional job records are not vacancies. Manual records have no independent verification. Sign in with a cloud account for live job listings.'))+
+    (saved&&workspace==='cloud'?cloudSavedSection():'')+
+    (live?liveJobsSection():saved&&workspace==='cloud'?'':notice('Fictional job records are not vacancies. Manual records have no independent verification. Sign in with a cloud account for live job listings.'))+
     '<form id="filterform" class="panel compact-panel"><div class="formgrid">'+field('query','Keyword',filters.query)+field('region','Country / city',filters.region)+select('category','Industry',[['','All industries'],'MEP','Civil','Fit-out','Consulting','Other'],filters.category)+select('type','Employment type',[['','All types'],'Full-time','Part-time','Contract'],filters.type)+select('workMode','Work mode',[['','All modes'],'On-site','Hybrid','Remote'],filters.workMode)+select('sort','Sort',[['newest','Newest first'],['title','Title A–Z']],filters.sort)+'</div>'+ (canWork()?select('cv','Resume for local keyword matching',[['','Primary / profile skills'],...cvFiles.filter(f=>f.reviewedText).map(f=>[f.id,f.name])],state.selectedCv)+'<p class="muted">'+esc(matchingSource())+'</p>':'')+'<label class="checkrow"><input name="activeOnly" type="checkbox" '+(filters.activeOnly?'checked':'')+'> Hide expired records</label>'+submit('Search')+'</form><div class="section-head"><h2>'+list.length+' result(s)</h2>'+(canWork()&&state.hidden.length?button('Restore hidden jobs','id="restore-hidden"','secondary'):'')+'</div><div class="jobs">'+(list.map(jobCard).join('')||'<div class="empty">No matching jobs.</div>')+'</div>';
 }
 function companyCard(c){
@@ -136,12 +176,13 @@ function companiesPage(){
     '<form id="companysearch" class="toolbar">'+field('companyQuery','Company / location',companyQuery)+submit('Search')+'</form><div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div><div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">No matching companies.</div>')+'</div>';
 }
 function applicationsPage(){
+  if(workspace==='cloud')return heading('Applications','Track applications you submit on source sites. Synced to your cloud workspace.')+cloudApplicationsSection()+(state.applications.length?'<section class="panel"><h2>Local draft records</h2><p class="muted">Older device-only drafts. Nothing is sent from here.</p></section>':'');
   return heading('Applications','Draft, review and track local records only.')+notice('No message or application can be sent. Simulated submissions are visibly separate from manually tracked statuses.')+
     (state.applications.length?'<div class="panel tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead><tbody>'+state.applications.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+'</p></td><td>'+tag(a.status||'Planned')+(a.simulation?tag('Simulation'):'')+'</td><td>'+esc(a.followup||'—')+'</td><td><div class="actions">'+button('Review','data-app="'+esc(a.id)+'"','secondary')+button('Remove','data-remove-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No application records. Open a job and choose Prepare application.</div>');
 }
 function profilePage(){
   const p=state.profile;
-  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>Use fictional details only. This is not a secure account.</p><div class="formgrid">'+field('name','Full name',p.name)+field('email','Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">AI drafting uses only your saved profile facts and never invents skills. It switches on once the AI gateway is deployed.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
 }
 function backupActions(kind){
   return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
@@ -174,7 +215,8 @@ async function loadVault(){
 function storagePage(){
   if(workspace==='cloud'){
     return heading('Storage & privacy','Cloud workspace quota and device resume vault.')+
-    '<section class="panel"><h2>Cloud quota</h2><p>'+(cloudWorkspace?('Used: <b>'+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes</b> · Profile revision '+esc(cloudWorkspace.profile_revision)+' · Primary text revision '+esc(cloudWorkspace.primary_resume_revision)):'Loading cloud workspace…')+'</p><p>Only your profile and primary reviewed text are in the cloud. Original CV files stay on this device.</p></section>'+
+    '<section class="panel"><h2>Cloud quota</h2><p>'+(cloudWorkspace?('Used: <b>'+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes</b> · Profile revision '+esc(cloudWorkspace.profile_revision)+' · Primary text revision '+esc(cloudWorkspace.primary_resume_revision)):'Loading cloud workspace…')+'</p><p>Your profile, primary reviewed text, saved jobs and tracked applications are in the cloud. Original CV files stay on this device.</p></section>'+
+    '<section class="panel"><h2>Your data</h2><p>Download a JSON copy of your cloud data: profile, primary reviewed text, saved jobs and tracked applications. Original CV files stay on this device and are not included.</p><div class="actions"><button type="button" class="btn" data-export-cloud="1">Export my cloud data</button></div><p class="muted">Account deletion is handled by support for now: email us from your account address and we will delete your cloud workspace.</p><div class="actions"><a class="btn danger" href="mailto:ajuagroup.ag@gmail.com?subject='+encodeURIComponent('AJUA Careers AI — delete my account')+'&body='+encodeURIComponent('Please delete my AJUA Careers AI account and cloud workspace. I am writing from my account email address.')+'">Request account deletion by email</a></div></section>'+
     '<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>';
   }
   return heading('Storage & privacy','Persistent localhost SQLite and browser device vault.')+notice('Demo only. Local SQLite is NOT Supabase or real cloud. Migration copies are stored in this browser.')+'<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>'+demoPanel(true);
@@ -363,8 +405,8 @@ function download(name,data,type){const url=URL.createObjectURL(data instanceof 
 function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
-  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft]');
-  if(cloudBtn&&(cloudBtn.dataset.revokeDevice||cloudBtn.dataset.cloudSignout||cloudBtn.dataset.syncPrimary||cloudBtn.dataset.aiDraft)){
+  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud]');
+  if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud'].some(k=>cloudBtn.dataset[k])){
     try{
       const client=window.AjuaSupabaseAuth.createClient();
       if(cloudBtn.dataset.cloudSignout){await client.signOut();cloudWorkspace=null;switchWorkspace('guest');toast('Signed out.');return;}
@@ -372,6 +414,47 @@ async function handleClick(e){
       if(cloudBtn.dataset.aiDraft){
         const result=await window.AjuaAiClient.createAiClient().cvDraft({profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
         modal('<h2>AI draft</h2><p>Review before using. Built only from your supplied facts.</p><div class="panel">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
+      }
+      if(cloudBtn.dataset.saveLive){
+        const j=liveJobs.items.find(x=>x.id===cloudBtn.dataset.saveLive);if(!j)throw new Error('Listing no longer loaded. Search again.');
+        if(cloudData.saved.some(x=>x.id===j.id)){await persistCloudSaved(cloudData.saved.filter(x=>x.id!==j.id));toast('Removed from saved jobs.');}
+        else{await persistCloudSaved([{...j,savedAt:new Date().toISOString()},...cloudData.saved]);toast('Saved to your cloud workspace.');}
+        render();return;
+      }
+      if(cloudBtn.dataset.removeSavedLive){
+        await persistCloudSaved(cloudData.saved.filter(x=>x.id!==cloudBtn.dataset.removeSavedLive));
+        render();toast('Removed from saved jobs.');return;
+      }
+      if(cloudBtn.dataset.trackLive||cloudBtn.dataset.trackSaved){
+        const id=cloudBtn.dataset.trackLive||cloudBtn.dataset.trackSaved;
+        const j=liveJobs.items.find(x=>x.id===id)||cloudData.saved.find(x=>x.id===id);
+        if(!j)throw new Error('Listing no longer loaded. Search again.');
+        cloudAppForm({id:'app-'+j.id,title:j.title,company:j.company,url:j.url,status:'Planned',date:new Date().toISOString().slice(0,10),notes:''});return;
+      }
+      if(cloudBtn.dataset.addCloudApp){cloudAppForm(null);return;}
+      if(cloudBtn.dataset.editCloudApp){
+        const a=cloudData.applications.find(x=>x.id===cloudBtn.dataset.editCloudApp);
+        if(!a)throw new Error('Application not found.');cloudAppForm(a);return;
+      }
+      if(cloudBtn.dataset.deleteCloudApp){
+        if(!confirm('Delete this tracked application from your cloud workspace?'))return;
+        await persistCloudApplications(cloudData.applications.filter(x=>x.id!==cloudBtn.dataset.deleteCloudApp));
+        render();toast('Application deleted.');return;
+      }
+      if(cloudBtn.dataset.exportCloud){
+        const sync=cloudSync();
+        const [ws,saved,apps,primary]=await Promise.all([
+          client.getWorkspace(),sync.getSavedJobs(),sync.getApplications(),
+          client.rpc('get_my_primary_resume').catch(()=>({reviewed_text:null,revision:ws.primary_resume_revision}))]);
+        const doc=window.AjuaCloudSync.buildExport({
+          accountEmail:cloudSession()?.user?.email||'',
+          profile:ws.profile,profileRevision:ws.profile_revision,
+          primaryReviewedText:primary.reviewed_text,
+          primaryReviewedTextRevision:primary.revision,
+          savedJobs:saved.items,applications:apps.items});
+        download('ajua-careers-ai-export-'+new Date().toISOString().slice(0,10)+'.json',
+          JSON.stringify(doc,null,2),'application/json;charset=utf-8');
+        toast('Cloud data export downloaded.');return;
       }
       if(cloudBtn.dataset.syncPrimary){
         const primary=cvFiles.find(f=>f.id===cvPrimary);
@@ -446,6 +529,12 @@ async function handleSubmit(e){
   const owner=workspace;
   try{
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'');return;}
+    if(id==='cloudappform'){
+      const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,updatedAt:new Date().toISOString()};
+      const rest=cloudData.applications.filter(x=>x.id!==item.id);
+      await persistCloudApplications([item,...rest]);
+      endModal();toast('Application saved to cloud.');return;
+    }
     if(id==='filterform'){
       Object.assign(filters,{query:v.query,region:v.region,category:v.category,type:v.type,workMode:v.workMode,sort:v.sort,activeOnly:v.activeOnly==='on'});
       if(canWork())mutate(n=>{if(v.cv&&!cvFiles.some(f=>f.id===v.cv&&f.reviewedText))throw new Error('Selected reviewed resume unavailable.');n.selectedCv=v.cv||'';});render();return;
@@ -726,4 +815,7 @@ async function openStorage(){
 window.addEventListener('hashchange',()=>{route();return openStorage();});
 {const client=window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient():null;
   if(client&&client.currentSession()){switchWorkspace('cloud');client.refreshSession();}
-  route();loadCloudWorkspace();}
+  route();loadCloudWorkspace();
+  if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&String(location.protocol||'').startsWith('http')){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }}
