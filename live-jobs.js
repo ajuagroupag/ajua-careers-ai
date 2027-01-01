@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.14 - Unified live jobs: Remotive + Arbeitnow.
+// AJUA Careers AI V0.15 - Unified live jobs: Remotive + Arbeitnow.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
 // Keyword relevance is enforced client-side: sources sometimes return
@@ -149,6 +149,55 @@
     return filterRelevant(out, keyword).slice(0, 60);
   }
 
+
+  // --- Location filter (V0.15) ---
+  // Rank 2: the job location text matches the requested country/city.
+  // Rank 1: remote/worldwide job - passes any location filter, but ranks
+  // after exact location matches. Rank 0: does not match, filtered out.
+  // No location requested: everything passes with neutral rank 1.
+  function locationRank(job, place) {
+    var wanted = tokens(place);
+    if (!wanted.length) return 1;
+    var loc = String(job.location || "").toLowerCase();
+    var exact = wanted.some(function (t) { return tokenHit(t, loc); });
+    if (exact) return 2;
+    if (job.remote || /\b(remote|worldwide|anywhere)\b/.test(loc)) return 1;
+    return 0;
+  }
+  function filterByLocation(jobs, place) {
+    return (jobs || [])
+      .map(function (j, i) { return { job: j, rank: locationRank(j, place), i: i }; })
+      .filter(function (x) { return x.rank > 0; })
+      .sort(function (a, b) { return b.rank - a.rank || a.i - b.i; })
+      .map(function (x) { return x.job; });
+  }
+
+  // --- Profile skill keyword match (V0.15) ---
+  // Honest keyword overlap only - never a qualification score.
+  function parseSkills(skills) {
+    var list = Array.isArray(skills) ? skills : String(skills || "").split(/[,;\n/]+/);
+    var seen = {}, out = [];
+    list.forEach(function (raw) {
+      var skill = String(raw || "").trim();
+      var key = skill.toLowerCase();
+      if (skill.length < 2 || seen[key]) return;
+      seen[key] = true;
+      out.push(skill);
+    });
+    return out.slice(0, 30);
+  }
+  function skillMatches(job, skills) {
+    var hay = ((job.title || "") + " " + (job.category || "") + " " +
+      (job.tags || []).join(" ") + " " +
+      (job.searchText || job.description || "")).toLowerCase();
+    return parseSkills(skills).filter(function (skill) {
+      var needle = skill.toLowerCase();
+      if (hay.indexOf(needle) >= 0) return true;
+      var toks = tokens(skill);
+      return toks.length > 1 && toks.every(function (t) { return tokenHit(t, hay); });
+    });
+  }
+
   // Fetch both sources; one failing must not hide the other.
   // remotiveFetch(query) is injected (AjuaRemotiveJobs.fetchJobs).
   function searchAll(keyword, remotiveFetch, options) {
@@ -169,7 +218,7 @@
       if (!jobs.length) {
         throw new Error("Live job sources are unavailable right now. Try again shortly.");
       }
-      return { items: mergeJobs(jobs, keyword), notices: notices };
+      return { items: filterByLocation(mergeJobs(jobs, keyword), options.location), notices: notices };
     });
   }
 
@@ -182,6 +231,10 @@
     relevance: relevance,
     filterRelevant: filterRelevant,
     mergeJobs: mergeJobs,
+    locationRank: locationRank,
+    filterByLocation: filterByLocation,
+    parseSkills: parseSkills,
+    skillMatches: skillMatches,
     searchAll: searchAll,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
