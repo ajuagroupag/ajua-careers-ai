@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.21 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V1.0 — final package on the free stack. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -167,7 +167,7 @@ function directoryCompanyCard(c,index){
   const already=state.companies.some(x=>C.companyKey(x)===C.companyKey({name:c.name,location:place||c.country}));
   return '<article class="panel compact-panel live-company-card directory-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+esc(c.category)+(place?' \u00b7 '+esc(place):'')+'</p></div></div>'
     +contacts
-    +'<div class="actions"><button type="button" class="btn" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+(already?'Saved':'Save company')+'</button>'
+    +'<div class="actions">'+((c.hrEmails[0]||c.companyEmails[0])?'<button type="button" class="btn" data-apply-directory="'+index+'">Apply by email</button>':'')+'<button type="button" class="btn'+((c.hrEmails[0]||c.companyEmails[0])?' secondary':'')+'" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+(already?'Saved':'Save company')+'</button>'
     +(c.mapUrl?'<a class="btn secondary" href="'+esc(c.mapUrl)+'" target="_blank" rel="noopener noreferrer">View on map</a>':'')
     +'</div></article>';
 }
@@ -301,7 +301,7 @@ function switchWorkspace(id){
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
-function route(){page=location.hash.slice(1)||'dashboard';if(![...pages.map(x=>x[0]),'account'].includes(page))page='dashboard';render();$('#side').classList.remove('open');}
+function route(){page=location.hash.slice(1)||'dashboard';if(![...pages.map(x=>x[0]),'account'].includes(page))page='dashboard';if(workspace==='cloud'&&page==='admin')page='dashboard';render();$('#side').classList.remove('open');}
 const heading=(t,s,a='')=>'<div class="page-top"><div><h1>'+esc(t)+'</h1><p>'+esc(s)+'</p></div>'+a+'</div>';
 const button=(t,attr='',cls='')=>'<button type="button" class="btn '+cls+'" '+attr+'>'+esc(t)+'</button>';
 const submit=t=>'<button type="submit" class="btn">'+esc(t)+'</button>';
@@ -334,7 +334,7 @@ function dashboard(){
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
    '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>'+(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.')+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
    '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?'Using: '+activeAiLabel():'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
-   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live remote jobs via Remotive</div><div class="checkrow">✓ Saved jobs & applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
+   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live jobs via Remotive and Arbeitnow</div><div class="checkrow">✓ Company search by type and country, with published contacts</div><div class="checkrow">✓ Saved jobs and applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
   const saved=page==='saved';
@@ -348,9 +348,64 @@ function jobsPage(){
     notice('Fictional job records are not vacancies. Manual records have no independent verification. Sign in with a cloud account for live job listings.')+
     '<form id="filterform" class="panel compact-panel"><div class="formgrid">'+field('query','Keyword',filters.query)+field('region','Country / city',filters.region)+select('category','Industry',[['','All industries'],'MEP','Civil','Fit-out','Consulting','Other'],filters.category)+select('type','Employment type',[['','All types'],'Full-time','Part-time','Contract'],filters.type)+select('workMode','Work mode',[['','All modes'],'On-site','Hybrid','Remote'],filters.workMode)+select('sort','Sort',[['newest','Newest first'],['title','Title A\u2013Z']],filters.sort)+'</div>'+ (canWork()?select('cv','Resume for local keyword matching',[['','Primary / profile skills'],...cvFiles.filter(f=>f.reviewedText).map(f=>[f.id,f.name])],state.selectedCv)+'<p class="muted">'+esc(matchingSource())+'</p>':'')+'<label class="checkrow"><input name="activeOnly" type="checkbox" '+(filters.activeOnly?'checked':'')+'> Hide expired records</label>'+submit('Search')+'</form><div class="section-head"><h2>'+list.length+' result(s)</h2>'+(canWork()&&state.hidden.length?button('Restore hidden jobs','id="restore-hidden"','secondary'):'')+'</div><div class="jobs">'+(list.map(jobCard).join('')||'<div class="empty">No matching jobs.</div>')+'</div>';
 }
+
+// V1.0 cover letter + apply-by-email draft. Facts-only template built from
+// the user's own saved profile; the user reviews, edits and sends it
+// themselves from their own email app. Nothing is ever auto-sent.
+function profileFacts(){
+  const cp=(cloudWorkspace&&cloudWorkspace.profile)||{};
+  return {name:cp.fullName||state.profile.name||'',title:cp.jobTitle||state.profile.title||'',
+    location:cp.location||state.profile.location||'',skills:cp.skills||state.profile.skills||'',
+    experience:state.profile.experience||'',education:state.profile.education||'',
+    target:state.profile.target||'',email:state.profile.email||''};
+}
+function buildCoverLetter({company='',role=''}={}){
+  const f=profileFacts();
+  const subject=role?('Application for '+role+(company?' at '+company:''))
+    :(company?('Application to '+company):'Job application');
+  const lines=['Dear Hiring Team,',''];
+  lines.push('I would like to express my interest in '
+    +(role?('the '+role+' position'):'a suitable position')
+    +(company?(' at '+company):'')+'.');
+  if(f.title)lines.push('I am a '+f.title+(f.experience?(' with '+f.experience+' of experience'):'')+'.');
+  else if(f.experience)lines.push('I have '+f.experience+' of experience.');
+  if(f.skills)lines.push('My skills include: '+f.skills+'.');
+  if(f.education)lines.push('Education: '+f.education+'.');
+  if(f.target)lines.push('I am looking for opportunities in '+f.target+'.');
+  lines.push('My CV is attached for your review. Please let me know if further information is required.','','Kind regards,',f.name||'[Your name]');
+  if(f.email)lines.push(f.email);
+  if(f.location)lines.push(f.location);
+  return {subject,body:lines.join('\n')};
+}
+function emailDraftModal({title,to='',subject='',body=''}){
+  modal('<h2>'+esc(title)+'</h2>'
+    +notice('Review and edit this draft, then send it yourself from your own email app. Nothing is sent automatically. Remember to attach your CV.')
+    +'<form id="emaildraftform">'
+    +field('draftTo','To (HR / company email)',to,'email')
+    +field('draftSubject','Subject',subject)
+    +area('draftBody','Message',body,10)
+    +'<div class="actions">'+close
+    +button('Copy draft','data-copy-draft="1"','secondary')
+    +button('Download .txt','data-download-draft="1"','secondary')
+    +button('Open in my email app','data-open-mailto="1"')
+    +'</div></form>');
+}
+function companyEmail(c){return c.hrEmail||c.careerEmail||c.mainEmail||'';}
 function companyCard(c){
-  const contact=C.selectContact(c);
-  return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' · '+esc(c.industry||'Not specified')+'</p></div>'+tag(c.sample?'Fictional':'Manual / unverified')+'</div><p><strong>Preferred contact:</strong> '+esc(contact?contact.kind+' — '+contact.value:'None recorded')+'</p><p>Source: '+esc(c.source||'Not verified')+'</p><div class="actions">'+(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')+'</div></article>';
+  const mail=(label,email)=>email?'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'';
+  const link=(label,url)=>url?'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(String(url).replace(/^https?:\/\//,''))+'</a></p>':'';
+  let contacts=mail('HR / recruitment email',c.hrEmail)+mail('Careers email',c.careerEmail)+mail('Company email',c.mainEmail);
+  if(!companyEmail(c))contacts+='<p class="company-contact muted">'+(c.website?'No email published \u2014 website only.':'No email or website recorded.')+'</p>';
+  contacts+=link('Website',c.website)+link('Careers page',c.careersUrl);
+  if(c.phone)contacts+='<p class="company-contact"><strong>Phone:</strong> <a href="tel:'+esc(String(c.phone).replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
+  const email=companyEmail(c);
+  return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' \u00b7 '+esc(c.industry||'Not specified')+'</p></div>'+tag(c.sample?'Fictional example':'Saved by you')+'</div>'
+    +contacts
+    +(c.source?'<p class="muted">Source: '+esc(c.source)+'</p>':'')
+    +'<div class="actions">'
+    +(!c.sample&&email?button('Apply by email','data-apply-email="'+esc(c.id)+'"'):'')
+    +(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')
+    +'</div></article>';
 }
 let companyQuery='';
 const companyMatches=(c,q)=>window.AjuaLiveJobs
@@ -366,7 +421,7 @@ function savedCompaniesSection(cloud){
     +'<p class="muted">'+(cloud?'Companies you added yourself, stored on this device only. Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Manual entries stay unverified.'
       :'Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.')+'</p>'
     +'<form id="companysearch" class="toolbar">'+field('companyQuery',cloud?'Search your saved companies':'Company / location',companyQuery)+submit('Search')+'</form>'
-    +'<div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div>'
+    +'<div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export companies CSV','id="export-companies"','secondary')+'</div>'
     +'<div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">'+esc(empty)+'</div>')+'</div></section>';
 }
 function guidedCompanyForm(){
@@ -434,7 +489,7 @@ function applicationsPage(){
 }
 function profilePage(){
   const p=state.profile;
-  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">Using: '+esc(activeAiLabel())+'. AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button><button type="button" class="btn secondary" data-cover-letter="1">Cover letter draft</button></div><p class="muted">Using: '+esc(activeAiLabel())+'. AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice(workspace==='cloud'?'Original files stay in this browser on this device and are never uploaded. Anyone with access to this browser profile could open them, so keep your device locked. Optional exported backups are encrypted.':'Vault itself is not encrypted. Optional exported backups are encrypted. Demo workspace: use fictional CVs only. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
 }
 function backupActions(kind){
   return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
@@ -567,11 +622,11 @@ function agentsPage(){
 }
 function preferencesPage(){
   const p=state.prefs;
-  return heading('Preferences','Application and search preferences; all automation disabled.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — disabled / future']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','Tamil (future localization)']],p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> Save daily summary preference (no notifications)</label>'+submit('Save preferences')+'</form>';
+  return heading('Preferences','Your search and application preferences. Nothing is ever sent automatically.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — not available (you always send yourself)']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','Tamil (future localization)']],p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> Daily summary preference (saved only; notifications are not sent yet)</label>'+submit('Save preferences')+'</form>';
 }
 function accountPage(){
   const session=cloudSession();
-  return heading('Account & settings', session&&session.user?('Signed in as '+session.user.email):'Sign in with your verified email account.')+'<section class="panel"><h2>Cloud account</h2><p>'+(session&&session.user?('Signed in as <b>'+esc(session.user.email)+'</b>. Profile and primary reviewed text sync to your cloud workspace. Original CV files stay on this device.'):'Email sign-in with confirmation. Your profile and primary reviewed text sync to your cloud workspace; original CV files stay on this device.')+'</p>'+(session?'':'<p>Use the <b>Sign in</b> button at the top right.</p>')+'</section>'+(session?'<section class="panel"><h2>Devices</h2>'+((cloudWorkspace&&cloudWorkspace.devices&&cloudWorkspace.devices.length)?cloudWorkspace.devices.map(dv=>'<div class="checkrow">'+esc(dv.device_id)+' · '+(dv.revoked?'revoked':(dv.online?'online':'offline'))+(dv.revoked?'':' <button type="button" class="btn secondary" data-revoke-device="'+esc(dv.device_id)+'">Revoke</button>')+'</div>').join(''):'<p>No devices loaded yet.</p>')+'<div class="actions"><button type="button" class="btn secondary" data-cloud-signout="1">Sign out</button></div></section>':'')+(session?'':'<section class="panel"><h2>Public fictional demo selectors</h2>')+(session?'':'<p>Anyone on this machine may choose either fixed label. These labels are NOT credentials, verified identities or production authentication.</p><div class="actions">'+button('Demo Candidate A','data-workspace="demo-a"')+button('Demo Candidate B','data-workspace="demo-b"')+button('Browse as guest','data-workspace="guest"','secondary')+'</div></section><section class="panel vault-panel"><h2>Separate development storage</h2><p>V0.6.1 uses new isolated browser namespaces and its own SQLite file. V0.2–V0.6 are not opened, imported, cleared or modified. Browser refresh returns to guest; select your demo again. No automatic data deletion is enabled.</p></section>');
+  return heading('Account & settings', session&&session.user?('Signed in as '+session.user.email):'Sign in with your verified email to use your cloud workspace.')+'<section class="panel"><h2>Cloud account</h2><p>'+(session&&session.user?('Signed in as <b>'+esc(session.user.email)+'</b>. Profile and primary reviewed text sync to your cloud workspace. Original CV files stay on this device.'):'Email sign-in with confirmation. Your profile and primary reviewed text sync to your cloud workspace; original CV files stay on this device.')+'</p>'+(session?'':'<p>Use the <b>Sign in</b> button at the top right.</p>')+'</section>'+(session?'<section class="panel"><h2>Devices</h2>'+((cloudWorkspace&&cloudWorkspace.devices&&cloudWorkspace.devices.length)?cloudWorkspace.devices.map(dv=>'<div class="checkrow">'+esc(dv.device_id)+' · '+(dv.revoked?'revoked':(dv.online?'online':'offline'))+(dv.revoked?'':' <button type="button" class="btn secondary" data-revoke-device="'+esc(dv.device_id)+'">Revoke</button>')+'</div>').join(''):'<p>No devices loaded yet.</p>')+'<div class="actions"><button type="button" class="btn secondary" data-cloud-signout="1">Sign out</button></div></section>':'')+(session?'':'<section class="panel"><h2>Public fictional demo selectors</h2>')+(session?'':'<p>Anyone on this machine may choose either fixed label. These labels are NOT credentials, verified identities or production authentication.</p><div class="actions">'+button('Demo Candidate A','data-workspace="demo-a"')+button('Demo Candidate B','data-workspace="demo-b"')+button('Browse as guest','data-workspace="guest"','secondary')+'</div></section><section class="panel vault-panel"><h2>Guest preview and demo workspaces</h2><p>Guest preview and the two demo workspaces use fictional examples stored only in this browser. Sign in with a verified email for live jobs, real company search, cloud sync and AI drafting.</p></section>');
 }
 function adminPage(){
   return heading('Demo operations','Read-only local simulation metrics.')+notice('Not an admin login. Only counters and non-content events for the selected local draft; no unrestricted access to other workspace data.')+
@@ -579,8 +634,9 @@ function adminPage(){
 }
 function render(){
   if(workspace==='cloud'&&byo.status===null&&!byo.loading)loadByoStatus();
-  const allowed=canWork()?pages:pages.filter(x=>['dashboard','jobs'].includes(x[0]));
-  $('#nav').innerHTML='<div class="nav-caption">Workspace</div>'+allowed.map(([p,i,t])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"><span class="nav-icon">'+i+'</span>'+t+'</button>').join('');
+  const allowed=!canWork()?pages.filter(x=>['dashboard','jobs'].includes(x[0]))
+    :workspace==='cloud'?pages.filter(x=>x[0]!=='admin'):pages;
+  $('#nav').innerHTML='<div class="nav-caption">Workspace</div>'+allowed.map(([p,i,t])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"'+(page===p?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+i+'</span>'+t+'</button>').join('');
   $('#crumb').textContent=pages.find(x=>x[0]===page)?.[2]||'Account';
   $('#workspace-label').textContent=workspaceLabel();
   $('.authbtn').textContent=cloudSession()?'Cloud account':'Sign in';
@@ -595,7 +651,7 @@ function jobForm(id){
 }
 function companyForm(id){
   const c=state.companies.find(x=>x.id===id)||{};
-  modal('<h2>'+esc(id?'Edit company':'Add company')+'</h2><form id="companyform"><input type="hidden" name="recordId" value="'+esc(id||'')+'">'+field('name','Company name',c.name,'text','required')+field('location','Location',c.location,'text','required')+field('industry','Industry',c.industry)+field('website','Official website',c.website,'url')+field('hrEmail','Published HR / recruitment email',c.hrEmail,'email')+field('careerEmail','Career email',c.careerEmail,'email')+field('careersUrl','Careers page',c.careersUrl,'url')+field('mainEmail','General corporate email',c.mainEmail,'email')+field('source','Evidence URL',c.source,'url')+'<div class="actions">'+close+submit('Save company')+'</div></form>');
+  modal('<h2>'+esc(id?'Edit company':'Add company')+'</h2><form id="companyform"><input type="hidden" name="recordId" value="'+esc(id||'')+'">'+field('name','Company name',c.name,'text','required')+field('location','Location',c.location,'text','required')+field('industry','Industry',c.industry)+field('website','Official website',c.website,'url')+field('hrEmail','Published HR / recruitment email',c.hrEmail,'email')+field('careerEmail','Career email',c.careerEmail,'email')+field('careersUrl','Careers page',c.careersUrl,'url')+field('mainEmail','General corporate email',c.mainEmail,'email')+field('phone','Phone (optional)',c.phone,'tel')+field('source','Evidence URL',c.source,'url')+'<div class="actions">'+close+submit('Save company')+'</div></form>');
 }
 function viewJob(j){
   const m=canWork()?C.skillMatch(j,selectedText()):null;
@@ -756,11 +812,49 @@ async function handleClick(e){
       const place=[c.city,c.country].filter(Boolean).join(', ')||c.country||'Worldwide';
       const record=C.verifyCompany({id:uid(),name:c.name,location:place,industry:c.category,
         website:c.website||'',hrEmail:c.hrEmails[0]||'',careerEmail:'',careersUrl:'',
-        mainEmail:c.companyEmails[0]||'',source:c.mapUrl||'',sample:false});
+        mainEmail:c.companyEmails[0]||'',phone:c.phone||'',source:c.mapUrl||'',sample:false});
       if(state.companies.some(x=>C.companyKey(x)===C.companyKey(record))){toast('Already in your saved companies.');return;}
       mutate(n=>{n.companies.push(record);log(n,'Directory company saved');});
       render();toast('Saved '+c.name+' to your saved companies.');
     }
+    return;
+  }
+
+  const draftBtn=e.target.closest('[data-apply-email],[data-apply-directory],[data-cover-letter],[data-copy-draft],[data-download-draft],[data-open-mailto]');
+  if(draftBtn&&['applyEmail','applyDirectory','coverLetter','copyDraft','downloadDraft','openMailto'].some(k=>draftBtn.dataset[k]!==undefined&&draftBtn.dataset[k]!=='')){
+    try{
+      const form=$('#emaildraftform');
+      const readDraft=()=>({to:form?.elements.draftTo.value||'',subject:form?.elements.draftSubject.value||'',body:form?.elements.draftBody.value||''});
+      if(draftBtn.dataset.applyEmail){
+        const c=state.companies.find(x=>x.id===draftBtn.dataset.applyEmail);
+        if(!c)throw new Error('Company not found.');
+        const d=buildCoverLetter({company:c.name,role:profileFacts().title});
+        emailDraftModal({title:'Apply to '+c.name+' by email',to:companyEmail(c),subject:d.subject,body:d.body});
+      }else if(draftBtn.dataset.applyDirectory!==undefined&&draftBtn.dataset.applyDirectory!==''){
+        const c=dirSearch.companies[Number(draftBtn.dataset.applyDirectory)];
+        if(!c)throw new Error('Company no longer loaded. Search again.');
+        const d=buildCoverLetter({company:c.name,role:profileFacts().title});
+        emailDraftModal({title:'Apply to '+c.name+' by email',to:c.hrEmails[0]||c.companyEmails[0]||'',subject:d.subject,body:d.body});
+      }else if(draftBtn.dataset.coverLetter){
+        const d=buildCoverLetter({role:profileFacts().title});
+        emailDraftModal({title:'Cover letter draft',to:'',subject:d.subject,body:d.body});
+      }else if(draftBtn.dataset.copyDraft){
+        const d=readDraft();
+        const text=(d.subject?'Subject: '+d.subject+'\n\n':'')+d.body;
+        if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(text);
+        else{form.elements.draftBody.select();document.execCommand('copy');}
+        toast('Draft copied. Paste it into your email and attach your CV.');
+      }else if(draftBtn.dataset.downloadDraft){
+        const d=readDraft();
+        download('cover-letter.txt',(d.subject?'Subject: '+d.subject+'\n\n':'')+d.body,'text/plain;charset=utf-8');
+        toast('Cover letter downloaded.');
+      }else if(draftBtn.dataset.openMailto){
+        const d=readDraft();
+        if(!d.to||!C.validEmail(d.to))throw new Error('Enter a valid HR / company email first.');
+        location.href='mailto:'+encodeURIComponent(d.to)+'?subject='+encodeURIComponent(d.subject)+'&body='+encodeURIComponent(d.body);
+        toast('Opening your email app \u2014 review, attach your CV, then send it yourself.');
+      }
+    }catch(err){toast(err.message||'Action failed.');}
     return;
   }
   const companyBtn=e.target.closest('[data-company-jobs],[data-company-suggest]');
@@ -891,7 +985,7 @@ async function handleClick(e){
     else if(b.id==='addcompany'||d.editCompany)companyForm(d.editCompany);
     else if(d.removeCompany&&confirm('Remove this manual company record?')){mutate(n=>n.companies=n.companies.filter(x=>x.id!==d.removeCompany));render();}
     else if(b.id==='import-companies')modal('<h2>Import company CSV</h2><p>Paste '+(workspace==='cloud'?'':'fictional ')+'CSV data (name and location required). Records stay in this browser.</p><form id="csvform">'+area('csv','CSV text','name,location,industry,website,hrEmail,careerEmail,mainEmail,careersUrl,source\n',8)+'<div class="field"><label for="csvfile">Or select CSV file</label><input id="csvfile" type="file" accept=".csv,text/csv"></div><div class="actions">'+close+submit('Import locally')+'</div></form>');
-    else if(b.id==='export-companies'){download('AJUA_demo_companies.csv',C.encodeCompanies(state.companies),'text/csv;charset=utf-8');toast('Local CSV prepared.');}
+    else if(b.id==='export-companies'){download('ajua-companies.csv',C.encodeCompanies(state.companies),'text/csv;charset=utf-8');toast('Companies CSV downloaded (contacts included).');}
     else if(d.track){
       const j=all().find(x=>x.id===d.track);if(!j)return;if(j.status==='Expired')throw new Error('Expired listing cannot be prepared.');
       if(state.prefs.mode==='search')throw new Error('Search-only mode does not prepare applications.');

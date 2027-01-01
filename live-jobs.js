@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.21 - Unified live jobs: Remotive + Arbeitnow.
+// AJUA Careers AI V1.0 - Unified live jobs: Remotive + Arbeitnow.
 // V0.20 adds Companies-hiring-now aggregation over the same listings.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.

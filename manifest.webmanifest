@@ -1,1 +1,64 @@
-{"background_color":"#12233d","description":"Live remote jobs, cloud-saved roles, application tracking and AI drafting from your reviewed facts.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icon-512.png","type":"image/png"}],"name":"AJUA Careers AI","scope":"./","short_name":"AJUA Careers","start_url":"./index.html","theme_color":"#12233d"}
+{
+  "name": "AJUA Careers AI",
+  "short_name": "AJUA Careers",
+  "description": "AJUA Careers AI is a free job-search workspace by AJUA GROUP: live jobs from Remotive and Arbeitnow, a company directory, application tracking and AI drafting from your reviewed facts.",
+  "lang": "en",
+  "dir": "ltr",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7fa",
+  "theme_color": "#11233d",
+  "categories": [
+    "productivity",
+    "business"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Find jobs",
+      "short_name": "Find jobs",
+      "url": "./index.html#jobs",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "short_name": "Companies",
+      "url": "./index.html#companies",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

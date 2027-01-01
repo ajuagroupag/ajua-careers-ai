@@ -5,3 +5,24 @@
 
 /* V0.3: responsive functional mock workspace */
 body{font-family:Arial,system-ui,sans-serif;font-size:16px}h1,h2,.brand{font-family:Arial,system-ui,sans-serif}aside{overflow-y:auto;gap:17px}.workspace b{overflow-wrap:anywhere}.compact-panel{margin:0 0 18px}.company-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}.company-grid article{overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:12px}.panel p{overflow-wrap:anywhere}.tablewrap td{min-width:100px}.quota-track span{height:100%;display:block}.field input,.field select,.field textarea{max-width:100%}.toolbar{align-items:end}.toolbar .field{flex:1;min-width:180px;margin:0}.toolbar .btn{align-self:end}.company-grid .section-head{align-items:flex-start}.tag{max-width:100%;white-space:normal}.vault-row .company-icon{font-size:14px}.authbtn{white-space:nowrap}.head-right{flex-wrap:wrap;justify-content:flex-end}.page-top{flex-wrap:wrap}dialog{max-height:85vh;overflow:auto}.checkrow input[type=checkbox]{width:auto;min-width:16px}@media(max-width:800px){.company-grid{grid-template-columns:1fr}.toolbar .field{min-width:100%}.job{flex-wrap:wrap}.job-actions{margin-left:auto}.draft{display:none}.page-top{align-items:flex-start}}
+
+/* V1.0 base polish. demo.css loads after this file on every page and holds
+   the full polish layer; these base rules keep the same tokens, focus and
+   motion behaviour if demo.css is ever missing. */
+:root{--muted:#5b6b82;--line:#d9e1ec}
+body{line-height:1.55}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+aside :focus-visible{outline-color:#e6bc70}
+.btn,.authbtn{min-height:44px;border-radius:10px}
+.btn:hover,.authbtn:hover{background:#1d47b8;border-color:#1d47b8}
+.btn.secondary:hover{background:#eef2f8}
+.stat,.panel,.job,.agent{border-radius:14px;box-shadow:0 1px 3px #12233d14}
+.field input,.field select,.field textarea,.toolbar input,.toolbar select{
+  min-height:46px;border-color:#b9c6d8;border-radius:10px}
+.field input:focus,.field select:focus,.field textarea:focus,
+.toolbar input:focus,.toolbar select:focus{
+  border-color:var(--blue);box-shadow:0 0 0 3px #2854cd33;outline:none}
+footer{color:#5b6b82;font-size:13px;line-height:1.6}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}

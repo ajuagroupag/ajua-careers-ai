@@ -107,3 +107,168 @@
   .directory-company-card .actions{flex-direction:column;align-items:stretch}
   .directory-company-card .actions .btn{width:100%}
 }
+
+/* V1.0 polish layer. Loads after style.css on every page, so these rules
+   unify typography, spacing, buttons, cards and focus states without
+   renaming any class used by app.js. Sentence case, friendly, clear. */
+:root{
+  --ink:#19283c; --muted:#5b6b82; --line:#d9e1ec; --blue:#2854cd;
+  --blue-dark:#1d47b8; --navy:#11233d; --panel:#fff; --bg:#f5f7fa;
+  --green:#0f6b42; --gold:#e6bc70;
+  --radius:14px; --radius-sm:10px;
+  --shadow-sm:0 1px 3px #12233d14; --shadow-md:0 6px 20px #12233d1a;
+  --ring:0 0 0 3px #2854cd33;
+}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:16px;line-height:1.55;color:var(--ink);background:var(--bg)}
+h1,h2,h3,.brand,.stat strong{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1{font-size:clamp(24px,3.4vw,30px);line-height:1.2;letter-spacing:-.02em}
+h2{font-size:19px;line-height:1.3;letter-spacing:-.01em}
+h3{font-size:16px;line-height:1.35}
+p{line-height:1.65}
+::selection{background:#c9d9fb;color:var(--ink)}
+
+/* Clear keyboard focus everywhere; gold on the dark sidebar. */
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
+aside :focus-visible{outline-color:var(--gold)}
+.skip-link{position:absolute;left:16px;top:-60px;z-index:20;background:var(--navy);
+  color:#fff;padding:10px 16px;border-radius:0 0 var(--radius-sm) var(--radius-sm);
+  font-weight:700;transition:top .15s ease}
+.skip-link:focus{top:0}
+
+/* Sidebar and header shell */
+aside{background:linear-gradient(180deg,#132a47,var(--navy) 55%);padding:26px 16px}
+.brand{letter-spacing:.5px}
+.workspace{background:#1c324f;border:1px solid #2b4668;border-radius:12px}
+.workspace small{color:#b7c7dc}
+.nav-caption{color:#a9bdd4;font-weight:700}
+.nav-button{min-height:44px;border-radius:var(--radius-sm);line-height:1.35;
+  transition:background .15s ease,color .15s ease}
+.nav-button:hover{background:#243f63;color:#fff}
+.nav-button.active{background:#2a4a76;color:#fff}
+.status{color:#b7c7dc}
+.status i{background:#2fbf71}
+header{position:sticky;top:0;z-index:6;background:#fffffff2;
+  backdrop-filter:blur(6px);box-shadow:var(--shadow-sm)}
+.breadcrumb b{font-weight:700}
+.draft{background:#e4f5ec;color:var(--green);border:1px solid #bfe6d2;
+  border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:800;white-space:nowrap}
+footer{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;
+  padding:14px 34px 28px;color:var(--muted);font-size:13px;line-height:1.6}
+footer a{color:var(--ink);font-weight:600;text-decoration:underline;
+  text-underline-offset:3px}
+footer a:hover{color:var(--blue-dark)}
+
+/* Buttons: one shape, one height, honest hover/active/disabled states. */
+.btn,.authbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:10px 18px;border-radius:var(--radius-sm);
+  font-weight:700;line-height:1.3;text-align:center;
+  transition:background .15s ease,border-color .15s ease,box-shadow .15s ease}
+.btn:hover,.authbtn:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+.btn.secondary{background:#fff;color:var(--ink);border-color:#b9c6d8}
+.btn.secondary:hover{background:#eef2f8;border-color:#93a7c0}
+.btn.danger{background:#fff;color:#a52a38;border-color:#e3b3ba}
+.btn.danger:hover{background:#fdf0f2;border-color:#cf8b96}
+.btn:disabled,.authbtn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.btn-center{text-align:center}
+.linkbtn{min-height:44px;border-radius:8px}
+.linkbtn:hover{color:var(--blue-dark);text-decoration:underline;text-underline-offset:3px}
+.bookmark{min-height:44px;min-width:44px;border-radius:var(--radius-sm)}
+.bookmark:hover{border-color:#93a7c0;background:#f4f7fb}
+.iconbtn{min-width:44px;min-height:44px;border-radius:var(--radius-sm)}
+
+/* Cards and panels */
+.stat,.panel,.job,.agent,.demo-panel,.empty{border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.stat,.panel,.job,.agent{padding:22px}
+.job,.agent,.live-company-card,.directory-company-card{transition:box-shadow .15s ease,border-color .15s ease}
+.job:hover,.agent:hover,.live-company-card:hover,.directory-company-card:hover{
+  border-color:#bccadd;box-shadow:var(--shadow-md)}
+.hero{border-radius:18px;box-shadow:var(--shadow-md)}
+.hero .btn:hover{background:#f2d494;border-color:#f2d494}
+.notice{border-radius:12px;padding:14px 16px}
+.tag{border-radius:999px;padding:5px 10px;font-weight:600}
+.tag.green{background:#e4f5ec;color:var(--green)}
+.demo-pill{border-radius:999px}
+.empty{padding:38px 24px;line-height:1.6}
+dialog{border-radius:16px;box-shadow:0 25px 80px #12233d44}
+#toast{border-radius:var(--radius-sm);box-shadow:var(--shadow-md);line-height:1.45}
+
+/* Forms */
+.field label{font-weight:650;color:var(--ink)}
+.field input,.field select,.field textarea,.toolbar input,.toolbar select,
+.auth-main input,.auth-main textarea{
+  min-height:46px;border:1px solid #b9c6d8;border-radius:var(--radius-sm);
+  padding:11px 13px;background:#fff;color:var(--ink);line-height:1.45}
+.field textarea,.auth-main textarea{min-height:0}
+.field input:focus,.field select:focus,.field textarea:focus,
+.toolbar input:focus,.toolbar select:focus,
+.auth-main input:focus,.auth-main textarea:focus{
+  border-color:var(--blue);box-shadow:var(--ring);outline:none}
+::placeholder{color:#66788f;opacity:1}
+.checkrow{gap:12px}
+.checkrow input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue)}
+table th{color:var(--muted)}
+.connector-tab{min-height:44px}
+.connector-tab:hover{color:var(--ink)}
+
+/* Sign-in and legal pages (moved here from inline <style> so those pages
+   can run a stricter style-src without 'unsafe-inline'). */
+.auth-main{max-width:560px;margin:40px auto;padding:0 20px;width:100%}
+.auth-main label{display:block;margin:14px 0;font-weight:650;color:var(--ink)}
+.auth-main input,.auth-main textarea{display:block;width:100%;margin-top:6px;box-sizing:border-box}
+.auth-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.auth-actions .btn{flex:1;min-width:140px}
+#message{margin-top:16px;color:var(--muted);line-height:1.55}
+.legal-main{max-width:760px;margin:40px auto;padding:0 20px;width:100%}
+.legal-main h2{margin-top:28px}
+.legal-main p,.legal-main li{line-height:1.65}
+.legal-main li{margin:6px 0}
+.legal-main a{color:var(--blue-dark);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.not-found{max-width:640px;margin:64px auto;padding:0 20px;text-align:center}
+.not-found .mark{margin:0 auto 20px}
+.not-found h1{margin-bottom:10px}
+.not-found p{margin-bottom:24px}
+.not-found .btn{margin:0 5px 10px}
+@media(max-width:760px){
+  .auth-main,.legal-main{margin:24px auto}
+  .shell:has(>main>.auth-main),.shell:has(>main>.legal-main){grid-template-columns:1fr}
+  .shell:has(>main>.auth-main)>aside,.shell:has(>main>.legal-main)>aside{
+    display:flex;position:static;height:auto;width:auto}
+}
+
+/* Responsive: full, half and mobile widths */
+#content{padding:32px clamp(16px,3vw,34px) 8px}
+@media(min-width:641px) and (max-width:800px){.draft{display:inline-flex}}
+@media(max-width:900px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero{padding:24px}
+  .page-top{gap:12px}
+}
+@media(max-width:720px){
+  header{padding:0 14px}
+  .stat,.panel,.job,.agent{padding:17px}
+  footer{padding:12px 15px 24px}
+  .auth-actions{flex-direction:column}
+  .auth-actions .btn{width:100%}
+  .toolbar .btn{flex:1 1 auto}
+  h1{font-size:24px}
+}
+@media(max-width:420px){
+  .stats{grid-template-columns:minmax(0,1fr)}
+  .breadcrumb{font-size:13px}
+  .authbtn{padding:10px 12px}
+}
+
+/* Respect reduced motion, and print the content only. */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+@media print{
+  aside,header,footer,.skip-link,#toast{display:none!important}
+  .shell{display:block}
+  #content{padding:0;max-width:none}
+  .stat,.panel,.job,.agent{box-shadow:none}
+}

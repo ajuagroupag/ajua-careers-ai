@@ -25,7 +25,7 @@ function verifyCompany(c){
   if(!str(c.name)||!str(c.location))throw new Error('Company and location are required.');
   for(const k of emailKeys)if(str(c[k])&&!validEmail(c[k]))throw new Error('Invalid contact email in '+k+'.');
   for(const k of ['website','careersUrl','source'])if(str(c[k])&&!httpUrl(c[k]))throw new Error('Invalid HTTP(S) URL in '+k+'.');
-  return {...c,name:str(c.name),location:str(c.location),evidence:'Manual / unverified'};
+  return {...c,name:str(c.name),location:str(c.location),phone:str(c.phone).replace(/^'/,''),evidence:'Manual / unverified'};
 }
 function filterJobs(jobs,f={}){
   const words=normalize(f.query).split(' ').filter(Boolean);
@@ -74,7 +74,7 @@ function csvRows(text){
   if(quote)throw new Error('Unclosed CSV quotation.');
   if(field||row.length){row.push(field);rows.push(row);}return rows.filter(r=>r.some(x=>str(x)));
 }
-const companyColumns=['name','location','industry','website','hrEmail','careerEmail','mainEmail','careersUrl','source'];
+const companyColumns=['name','location','industry','website','hrEmail','careerEmail','mainEmail','careersUrl','source','phone'];
 function decodeCompanies(text){
   const [head,...rows]=csvRows(text);if(!head||!head.includes('name')||!head.includes('location'))throw new Error('CSV must have name and location columns.');
   if(new Set(head).size!==head.length)throw new Error('Duplicate CSV headers.');

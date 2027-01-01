@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ajuagroupag.github.io/ajua-careers-ai/sitemap.xml
