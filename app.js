@@ -1,0 +1,704 @@
+/* AJUA Careers AI V0.6.1 — separate unpublished loopback demo based on V0.3 frontend. */
+'use strict';
+const C=AjuaCore,$=q=>document.querySelector(q);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const samples=[
+ {id:'s1',title:'Mechanical / HVAC Draftsman',company:'Example Engineering',location:'Dubai, UAE',type:'Full-time',category:'MEP',workMode:'On-site',posted:'2026-12-22',status:'Example',desc:'Prepare HVAC shop drawings, ductwork layouts and coordination.',skills:['HVAC','AutoCAD','ductwork','shop drawings'],sample:true},
+ {id:'s2',title:'Quantity Surveyor',company:'Example Construction',location:'Abu Dhabi, UAE',type:'Full-time',category:'Civil',workMode:'On-site',posted:'2026-12-20',status:'Example',desc:'BOQ preparation, estimation and cost control.',skills:['BOQ','estimation','cost control','Excel'],sample:true},
+ {id:'s3',title:'MEP BIM Coordinator',company:'Example Design Studio',location:'Sharjah, UAE',type:'Full-time',category:'MEP',workMode:'Hybrid',posted:'2026-12-19',status:'Example',desc:'MEP model coordination and multidisciplinary reviews.',skills:['MEP','Revit','BIM','coordination'],sample:true},
+ {id:'s4',title:'Fit-out Draftsman',company:'Example Interiors',location:'Colombo, Sri Lanka',type:'Contract',category:'Fit-out',workMode:'On-site',posted:'2026-12-18',status:'Example',desc:'Architectural shop drawings and joinery details.',skills:['AutoCAD','shop drawings','joinery'],sample:true},
+ {id:'s5',title:'Mechanical Design Engineer',company:'Example Consulting',location:'Remote / Worldwide',type:'Full-time',category:'Consulting',workMode:'Remote',posted:'2026-12-10',status:'Expired',desc:'Fictional expired vacancy.',skills:['HVAC','design'],sample:true}
+];
+const sampleCompanies=[
+ {id:'c1',name:'Example Engineering',location:'Dubai, UAE',industry:'MEP',hrEmail:'recruitment@example.invalid',website:'',careersUrl:'',source:'',evidence:'Fictional example',sample:true},
+ {id:'c2',name:'Example Construction',location:'Abu Dhabi, UAE',industry:'Civil',careerEmail:'careers@example.invalid',source:'',evidence:'Fictional example',sample:true}
+];
+const providers=[['Built-in AI','AJ'],['OpenAI','OA'],['Gemini','G'],['Claude','C'],['DeepSeek','D'],['n8n / Custom','↔'],['Ollama','O']];
+const pages=[['dashboard','⌂','Overview'],['jobs','⌕','Find jobs'],['saved','☆','Saved jobs'],['companies','▤','Companies'],['applications','▤','Applications'],['profile','♙','Resume & profile'],['agents','◉','AI agents'],['storage','▣','Storage & privacy'],['settings','⚙','Preferences'],['admin','◇','Demo operations']];
+const defaults=()=>({jobs:[],saved:[],hidden:[],companies:[],applications:[],profile:{},agents:[],prefs:{mode:'review',daily:false,language:'en',salary:'',location:''},selectedCv:'',events:[]});
+let workspace='guest',state=defaults(),page='dashboard',vault=null,cvFiles=[],cvPrimary=null,loadSeq=0;
+const filters={query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true};
+const canWork=()=>['demo-a','demo-b','cloud'].includes(workspace);
+const cloudSession=()=>{try{return window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient().currentSession():null;}catch(e){return null;}};
+let cloudWorkspace=null;
+async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
+      if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
+      render();}catch(e){cloudWorkspace=null;}}
+const workspaceLabel=()=>{const session=cloudSession();if(session&&session.user&&session.user.email)return session.user.email;return {'guest':'Guest preview','demo-a':'Fictional workspace A','demo-b':'Fictional workspace B','legacy':'Existing local draft'}[workspace];};
+const all=()=>[...state.jobs,...samples];
+const allCompanies=()=>[...state.companies,...sampleCompanies];
+function toast(t){
+  const inline=$('#modal-message');
+  if(inline&&$('#modal').open){inline.textContent=t;inline.hidden=false;inline.scrollIntoView?.({block:'nearest'});}
+  $('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').style.display='none',4000);}
+let loadedUI=null;
+function loadState(id){
+  const initial=defaults();
+  if(id==='demo-a')initial.profile={name:'Demo Candidate A',title:'HVAC Draftsman',skills:'HVAC, AutoCAD, ductwork, shop drawings',target:'Dubai, UAE'};
+  if(id==='demo-b')initial.profile={name:'Demo Candidate B',title:'Quantity Surveyor',skills:'BOQ, estimation, Excel',target:'Colombo, Sri Lanka'};
+  try{loadedUI=localStorage.getItem(demoLocalKey(id));const old=JSON.parse(loadedUI||'{}');const merged={...initial,...old,prefs:{...initial.prefs,...old.prefs}};
+    for(const k of ['jobs','companies','saved','hidden','applications','agents','events'])if(!Array.isArray(merged[k]))merged[k]=[];
+    return merged;
+  }catch{return initial;}
+}
+function checkWorkspaceCopy(){
+  if(localStorage.getItem(demoLocalKey(workspace))!==loadedUI)
+    throw new Error('Workspace changed in another tab. Keep your edits and reopen this workspace before saving.');
+}
+function persist(next=state){
+  if(!canWork())throw new Error('Choose a local demo workspace first.');
+  const key=demoLocalKey(workspace);
+  checkWorkspaceCopy();
+  const raw=JSON.stringify(next);
+  localStorage.setItem(key,raw);loadedUI=raw;state=next;
+}
+function mutate(fn){const next=structuredClone(state);fn(next);persist(next);}
+const uid=()=>crypto.randomUUID?.()||'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+function log(next,kind){next.events=[{kind,at:new Date().toISOString()},...next.events].slice(0,50);}
+function switchWorkspace(id){
+  if(!['guest','demo-a','demo-b','cloud'].includes(id))return;
+  reviewStart=null;loadSeq++;workspace=id;state=id==='guest'?defaults():loadState(id);
+  vault=id==='guest'?null:AjuaVault.forWorkspace(id);cvFiles=[];cvPrimary=null;
+  if($('#modal').open)$('#modal').close();
+  Object.assign(filters,{query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true});
+  go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
+}
+function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
+function route(){page=location.hash.slice(1)||'dashboard';if(![...pages.map(x=>x[0]),'account'].includes(page))page='dashboard';render();$('#side').classList.remove('open');}
+const heading=(t,s,a='')=>'<div class="page-top"><div><h1>'+esc(t)+'</h1><p>'+esc(s)+'</p></div>'+a+'</div>';
+const button=(t,attr='',cls='')=>'<button type="button" class="btn '+cls+'" '+attr+'>'+esc(t)+'</button>';
+const submit=t=>'<button type="submit" class="btn">'+esc(t)+'</button>';
+const nav=(p,t,cls='')=>button(t,'data-page="'+esc(p)+'"',cls);
+const tag=t=>'<span class="tag">'+esc(t)+'</span>';
+const close=button('Cancel','data-close','secondary');
+const notice=t=>'<div class="notice">'+esc(t)+'</div>';
+const field=(key,label,value='',type='text',extra='')=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><input id="f-'+esc(key)+'" name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>';
+const area=(key,label,value='',rows=4)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><textarea id="f-'+esc(key)+'" name="'+esc(key)+'" rows="'+rows+'">'+esc(value)+'</textarea></div>';
+const opt=(value,label,selected)=>'<option value="'+esc(value)+'" '+(String(value)===String(selected)?'selected':'')+'>'+esc(label)+'</option>';
+const select=(key,label,options,value)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><select id="f-'+esc(key)+'" name="'+esc(key)+'">'+options.map(x=>Array.isArray(x)?opt(x[0],x[1],value):opt(x,x,value)).join('')+'</select></div>';
+function modal(h){const d=$('#modal');if(d.open)d.close();d.innerHTML=h+'<p id="modal-message" role="alert" hidden></p>';d.showModal();}
+function endModal(){if($('#modal').open)$('#modal').close();render();}
+const gate=()=>heading('Local workspace required','Guest access is limited to fictional discovery.')+'<section class="panel">'+notice('Choose a fictional demo workspace. No real login, credentials or email verification are active.')+nav('account','Choose workspace')+'</section>';
+function selectedText(){
+  const id=state.selectedCv||cvPrimary;
+  if(id)return cvFiles.find(x=>x.id===id)?.reviewedText||'';
+  return state.profile.skills||'';
+}
+function matchingSource(){
+  const id=state.selectedCv||cvPrimary,f=cvFiles.find(x=>x.id===id);
+  return id?(f?.reviewedText?'Matching source: '+f.name:'Selected resume has no available reviewed text; no match score.'):'Matching source: profile skills (no CV selected).';
+}
+function jobCard(j){
+  const saved=state.saved.includes(j.id);const m=canWork()&&selectedText()?C.skillMatch(j,selectedText()):null;
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+'</div><div class="tags">'+tag(j.type)+tag(j.category)+tag(j.sample?'Fictional listing':'Manual / unverified')+(j.status==='Expired'?tag('Expired'):'')+(j.workMode?tag(j.workMode):'')+(m?.score!=null?tag(m.score+'% keyword match'):'')+'</div></div><div class="job-actions">'+(canWork()?'<button type="button" class="bookmark '+(saved?'saved':'')+'" data-save="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button>':'')+button('View','data-view="'+esc(j.id)+'"','secondary')+'</div></article>';
+}
+function dashboard(){
+  return heading('Overview','Manage your career search in a local development workspace.',nav('jobs','Find jobs'))+
+   '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>Fictional job discovery, device-only resumes and clearly labeled simulations. Nothing is sent or connected.</p>'+nav(canWork()?'agents':'jobs',canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
+   '<div class="stats">'+[['Saved jobs',state.saved.length,'Local shortlist'],['Applications',state.applications.length,'Local tracking only'],['AI configurations',state.agents.length,'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
+   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Development status</h2><p>Use non-sensitive test data. Real account access, live sources and outbound applications are disabled.</p><div class="checkrow">✓ Local prototype</div><div class="checkrow">✓ Mock workflows</div><div class="checkrow">○ Local backend demo — explicit sync</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>';
+}
+function jobsPage(){
+  const saved=page==='saved';const list=C.filterJobs(all().filter(j=>(!saved||state.saved.includes(j.id))&&!state.hidden.includes(j.id)),filters);
+  return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
+    notice('Fictional job records are not vacancies. Manual records have no independent verification. No live search or AI provider is connected.')+
+    '<form id="filterform" class="panel compact-panel"><div class="formgrid">'+field('query','Keyword',filters.query)+field('region','Country / city',filters.region)+select('category','Industry',[['','All industries'],'MEP','Civil','Fit-out','Consulting','Other'],filters.category)+select('type','Employment type',[['','All types'],'Full-time','Part-time','Contract'],filters.type)+select('workMode','Work mode',[['','All modes'],'On-site','Hybrid','Remote'],filters.workMode)+select('sort','Sort',[['newest','Newest first'],['title','Title A–Z']],filters.sort)+'</div>'+ (canWork()?select('cv','Resume for local keyword matching',[['','Primary / profile skills'],...cvFiles.filter(f=>f.reviewedText).map(f=>[f.id,f.name])],state.selectedCv)+'<p class="muted">'+esc(matchingSource())+'</p>':'')+'<label class="checkrow"><input name="activeOnly" type="checkbox" '+(filters.activeOnly?'checked':'')+'> Hide expired records</label>'+submit('Search')+'</form><div class="section-head"><h2>'+list.length+' result(s)</h2>'+(canWork()&&state.hidden.length?button('Restore hidden jobs','id="restore-hidden"','secondary'):'')+'</div><div class="jobs">'+(list.map(jobCard).join('')||'<div class="empty">No matching jobs.</div>')+'</div>';
+}
+function companyCard(c){
+  const contact=C.selectContact(c);
+  return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' · '+esc(c.industry||'Not specified')+'</p></div>'+tag(c.sample?'Fictional':'Manual / unverified')+'</div><p><strong>Preferred contact:</strong> '+esc(contact?contact.kind+' — '+contact.value:'None recorded')+'</p><p>Source: '+esc(c.source||'Not verified')+'</p><div class="actions">'+(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')+'</div></article>';
+}
+let companyQuery='';
+function companiesPage(){
+  const list=allCompanies().filter(c=>C.normalize([c.name,c.location,c.industry].join(' ')).includes(C.normalize(companyQuery)));
+  return heading('Companies','Local company directory and contact evidence.',button('Add company','id="addcompany"'))+
+    notice('Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.')+
+    '<form id="companysearch" class="toolbar">'+field('companyQuery','Company / location',companyQuery)+submit('Search')+'</form><div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div><div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">No matching companies.</div>')+'</div>';
+}
+function applicationsPage(){
+  return heading('Applications','Draft, review and track local records only.')+notice('No message or application can be sent. Simulated submissions are visibly separate from manually tracked statuses.')+
+    (state.applications.length?'<div class="panel tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead><tbody>'+state.applications.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+'</p></td><td>'+tag(a.status||'Planned')+(a.simulation?tag('Simulation'):'')+'</td><td>'+esc(a.followup||'—')+'</td><td><div class="actions">'+button('Review','data-app="'+esc(a.id)+'"','secondary')+button('Remove','data-remove-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No application records. Open a job and choose Prepare application.</div>');
+}
+function profilePage(){
+  const p=state.profile;
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>Use fictional details only. This is not a secure account.</p><div class="formgrid">'+field('name','Full name',p.name)+field('email','Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button></div></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+}
+function backupActions(kind){
+  return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
+}
+function backupForm(mode,kind){
+  if(!['export','import'].includes(mode)||!['resumes','archive'].includes(kind))throw new Error('Unknown backup action.');
+  const exporting=mode==='export',what=kind==='resumes'?'Original files, reviewed text and primary pointer. Existing originals are never overwritten; any duplicate resume ID rejects the entire import. Existing primary is kept.':'Verified migration copies only. Journal, pending plans and server state are NOT included or modified. Existing identical copies are skipped; conflicting copies reject the import.';
+  modal('<h2>'+esc((exporting?'Export':'Import')+' encrypted '+kind+' backup')+'</h2>'+notice('Fictional data only. Same demo workspace only. Backup file stays on your device. No account credentials or server upload.')+
+   '<p>'+esc(what)+'</p><p>Use a separate local backup passphrase. It is not saved or recoverable. Keep the file and passphrase safely; exported files are not automatic backups.</p>'+
+   '<form id="backupform"><input type="hidden" name="mode" value="'+mode+'"><input type="hidden" name="kind" value="'+kind+'">'+
+   (!exporting?'<div class="field"><label for="backup-file">Select .ajuabackup file</label><input type="file" id="backup-file" accept=".ajuabackup" required></div>':'')+
+   field('passphrase','Local backup passphrase','','password','minlength="12" maxlength="256" autocomplete="off" required')+
+   (exporting?field('repeat','Repeat passphrase','','password','minlength="12" maxlength="256" autocomplete="off" required'):'')+
+   '<div class="actions">'+close+submit(exporting?'Encrypt & download':'Decrypt & import locally')+'</div></form>');
+}
+let backupBusy=false,reviewStart=null;
+function vaultMarkup(){
+  return '<div class="vault-upload"><label for="vault-file">Add original PDF / DOCX</label><input type="file" id="vault-file" accept=".pdf,.docx" multiple><small class="muted">Originals remain on this browser. DOCX main document extraction is local and optional; PDF text must be pasted manually. Basic PDF signature only; no malware scan.</small>'+button('Add files','id="vault-add"')+'</div>'+backupActions('resumes')+'<p class="muted">'+esc(matchingSource())+'</p>'+button('Use primary / profile skills','id="vault-auto-select"','secondary')+
+  (cvFiles.length?'<div class="vault-list">'+cvFiles.map(f=>'<article class="vault-row"><div class="company-icon">'+esc(f.type)+'</div><div class="vault-info"><h3>'+esc(f.name)+'</h3><div class="meta">'+AjuaVault.formatBytes(f.size)+' · '+(f.reviewedText?'Reviewed text: '+AjuaVault.formatBytes(AjuaVault.bytes(f.reviewedText)):'No reviewed text')+'</div>'+(cvPrimary===f.id?tag('Primary text (local draft)'):'')+(state.selectedCv===f.id?tag('Selected for search'):'')+'</div><div class="vault-actions">'+button('Review text','data-vault-edit="'+esc(f.id)+'"','secondary')+button('Use for search','data-vault-select="'+esc(f.id)+'" '+(!f.reviewedText?'disabled':''),'secondary')+(f.reviewedText&&cvPrimary!==f.id?button('Set primary','data-vault-primary="'+esc(f.id)+'"','secondary'):'')+button('Download','data-vault-download="'+esc(f.id)+'"','secondary')+button('Remove','data-vault-remove="'+esc(f.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No resumes saved to this workspace.</div>');
+}
+async function loadVault(){
+  if(!vault)return;const seq=++loadSeq,owner=workspace,activeVault=vault;
+  try{const {files,primary}=await activeVault.inspect();if(seq!==loadSeq||workspace!==owner)return;cvFiles=files;cvPrimary=primary;
+    if($('#vault-body'))$('#vault-body').innerHTML=vaultMarkup();
+    const sb=$('[data-demo-action="primary"]');if(sb)sb.disabled=!cvPrimary||!demoState().snapshot||demoState().busy;
+    if($('#vault-summary'))$('#vault-summary').innerHTML='<div class="quota-number">'+AjuaVault.formatBytes(files.reduce((n,f)=>n+f.size+AjuaVault.bytes(f.reviewedText),0))+' <small>local resume data</small></div><div class="checkrow">'+files.length+' original file(s)</div><div class="checkrow">'+(primary?'1 primary text selected':'No primary selected')+'</div>';
+    if(page==='jobs'||page==='saved')render();
+  }catch(e){if(workspace!==owner)return;for(const x of ['#vault-body','#vault-summary'])if($(x))$(x).textContent='Device vault unavailable: '+e.message;}
+}
+function storagePage(){
+  if(workspace==='cloud'){
+    return heading('Storage & privacy','Cloud workspace quota and device resume vault.')+
+    '<section class="panel"><h2>Cloud quota</h2><p>'+(cloudWorkspace?('Used: <b>'+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes</b> · Profile revision '+esc(cloudWorkspace.profile_revision)+' · Primary text revision '+esc(cloudWorkspace.primary_resume_revision)):'Loading cloud workspace…')+'</p><p>Only your profile and primary reviewed text are in the cloud. Original CV files stay on this device.</p></section>'+
+    '<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>';
+  }
+  return heading('Storage & privacy','Persistent localhost SQLite and browser device vault.')+notice('Demo only. Local SQLite is NOT Supabase or real cloud. Migration copies are stored in this browser.')+'<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>'+demoPanel(true);
+}
+function agentsPage(){
+  return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
+   '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
+}
+function preferencesPage(){
+  const p=state.prefs;
+  return heading('Preferences','Application and search preferences; all automation disabled.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — disabled / future']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','Tamil (future localization)']],p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> Save daily summary preference (no notifications)</label>'+submit('Save preferences')+'</form>';
+}
+function accountPage(){
+  const session=cloudSession();
+  return heading('Account & settings', session&&session.user?('Signed in as '+session.user.email):'Sign in with your verified email account.')+'<section class="panel"><h2>Cloud account</h2><p>'+(session&&session.user?('Signed in as <b>'+esc(session.user.email)+'</b>. Profile and primary reviewed text sync to your cloud workspace. Original CV files stay on this device.'):'Email sign-in with confirmation. Your profile and primary reviewed text sync to your cloud workspace; original CV files stay on this device.')+'</p>'+(session?'':'<p>Use the <b>Sign in</b> button at the top right.</p>')+'</section>'+(session?'<section class="panel"><h2>Devices</h2>'+((cloudWorkspace&&cloudWorkspace.devices&&cloudWorkspace.devices.length)?cloudWorkspace.devices.map(dv=>'<div class="checkrow">'+esc(dv.device_id)+' · '+(dv.revoked?'revoked':(dv.online?'online':'offline'))+(dv.revoked?'':' <button type="button" class="btn secondary" data-revoke-device="'+esc(dv.device_id)+'">Revoke</button>')+'</div>').join(''):'<p>No devices loaded yet.</p>')+'<div class="actions"><button type="button" class="btn secondary" data-cloud-signout="1">Sign out</button></div></section>':'')+(session?'':'<section class="panel"><h2>Public fictional demo selectors</h2>')+(session?'':'<p>Anyone on this machine may choose either fixed label. These labels are NOT credentials, verified identities or production authentication.</p><div class="actions">'+button('Demo Candidate A','data-workspace="demo-a"')+button('Demo Candidate B','data-workspace="demo-b"')+button('Browse as guest','data-workspace="guest"','secondary')+'</div></section><section class="panel vault-panel"><h2>Separate development storage</h2><p>V0.6.1 uses new isolated browser namespaces and its own SQLite file. V0.2–V0.6 are not opened, imported, cleared or modified. Browser refresh returns to guest; select your demo again. No automatic data deletion is enabled.</p></section>');
+}
+function adminPage(){
+  return heading('Demo operations','Read-only local simulation metrics.')+notice('Not an admin login. Only counters and non-content events for the selected local draft; no unrestricted access to other workspace data.')+
+   '<div class="stats">'+[['Manual jobs',state.jobs.length],['Company records',state.companies.length],['Applications',state.applications.length],['Mock agents',state.agents.length]].map(([k,v])=>'<div class="stat"><span>'+esc(k)+'</span><strong>'+v+'</strong></div>').join('')+'</div><section class="panel"><h2>Local operational events</h2>'+ (state.events.length?'<div class="tablewrap"><table><thead><tr><th>Action</th><th>Local timestamp</th></tr></thead><tbody>'+state.events.map(e=>'<tr><td>'+esc(e.kind)+'</td><td>'+esc(e.at)+'</td></tr>').join('')+'</tbody></table></div>':'<p>No local events yet.</p>')+'</section>';
+}
+function render(){
+  const allowed=canWork()?pages:pages.filter(x=>['dashboard','jobs'].includes(x[0]));
+  $('#nav').innerHTML='<div class="nav-caption">Workspace</div>'+allowed.map(([p,i,t])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"><span class="nav-icon">'+i+'</span>'+t+'</button>').join('');
+  $('#crumb').textContent=pages.find(x=>x[0]===page)?.[2]||'Account';
+  $('#workspace-label').textContent=workspaceLabel();
+  $('.authbtn').textContent=cloudSession()?'Cloud account':'Sign in';
+  const renderers={dashboard,jobs:jobsPage,saved:jobsPage,companies:companiesPage,applications:applicationsPage,profile:profilePage,storage:storagePage,agents:agentsPage,settings:preferencesPage,account:accountPage,admin:adminPage};
+  $('#content').innerHTML=!canWork()&&!['dashboard','jobs','account'].includes(page)?gate():(renderers[page]||dashboard)();
+  if(['demo-a','demo-b'].includes(workspace)&&['profile','saved','companies','applications','agents','settings'].includes(page))$('#content').innerHTML+=demoPanel(false);
+  if(canWork()&&['profile','storage'].includes(page))loadVault();
+}
+function jobForm(id){
+  const j=state.jobs.find(x=>x.id===id)||{};
+  modal('<h2>'+esc(id?'Edit job':'Add job')+'</h2><form id="jobform"><input type="hidden" name="recordId" value="'+esc(id||'')+'">'+field('title','Job title',j.title,'text','required maxlength="200"')+field('company','Company',j.company,'text','required maxlength="200"')+field('location','Country / city',j.location,'text','required maxlength="200"')+field('url','Job link (optional)',j.url,'url')+field('source','Source / evidence URL (optional)',j.source,'url')+field('posted','Posted date',j.posted,'date')+select('category','Industry',['MEP','Civil','Fit-out','Consulting','Other'],j.category||'MEP')+select('type','Employment type',['Full-time','Part-time','Contract'],j.type||'Full-time')+select('workMode','Work mode',['On-site','Hybrid','Remote'],j.workMode||'On-site')+select('status','Listing status',['Unverified','Expired'],j.status||'Unverified')+field('salary','Advertised salary / currency',j.salary)+field('skills','Required skills (comma-separated)',(j.skills||[]).join(', '))+area('desc','Description / notes',j.desc)+'<div class="actions">'+close+submit('Save job')+'</div></form>');
+}
+function companyForm(id){
+  const c=state.companies.find(x=>x.id===id)||{};
+  modal('<h2>'+esc(id?'Edit company':'Add company')+'</h2><form id="companyform"><input type="hidden" name="recordId" value="'+esc(id||'')+'">'+field('name','Company name',c.name,'text','required')+field('location','Location',c.location,'text','required')+field('industry','Industry',c.industry)+field('website','Official website',c.website,'url')+field('hrEmail','Published HR / recruitment email',c.hrEmail,'email')+field('careerEmail','Career email',c.careerEmail,'email')+field('careersUrl','Careers page',c.careersUrl,'url')+field('mainEmail','General corporate email',c.mainEmail,'email')+field('source','Evidence URL',c.source,'url')+'<div class="actions">'+close+submit('Save company')+'</div></form>');
+}
+function viewJob(j){
+  const m=canWork()?C.skillMatch(j,selectedText()):null;
+  modal('<h2>'+esc(j.title)+'</h2><p>'+esc(j.company)+' · '+esc(j.location)+'</p>'+notice(j.sample?'Fictional example — not a real vacancy.':'Manually recorded / unverified. No source check has been performed.')+'<p>'+esc(j.desc)+'</p><div class="tags">'+tag(j.status||'Unverified')+tag(j.workMode||'Not specified')+'</div><p>Posted: '+esc(j.posted||'Not provided')+' · Salary: '+esc(j.salary||'Not provided')+'</p>'+(j.url?'<p>Original link (recorded, not opened): '+esc(j.url)+'</p>':'')+(j.source?'<p>Evidence: '+esc(j.source)+'</p>':'')+(m&&m.score!==null?'<section class="panel compact-panel"><h3>Local keyword match: '+m.score+'%</h3><p>Matched: '+esc(m.matched.join(', ')||'None')+'</p><p>Missing: '+esc(m.missing.join(', ')||'None')+'</p><small>'+esc(m.method)+'</small></section>':'')+'<div class="actions">'+close+(canWork()?button('Prepare application','data-track="'+esc(j.id)+'"')+button('Hide','data-hide="'+esc(j.id)+'"','secondary')+(j.sample?'':button('Edit','data-edit-job="'+esc(j.id)+'"','secondary')+button('Remove','data-remove-job="'+esc(j.id)+'"','danger')):'')+'</div>');
+}
+// Fingerprints are local change detectors, not authentication. No file data is sent.
+function skillsSource(f,includeProfile=false){
+  return f?'Skills source: '+f.name+(includeProfile?' + profile skills (opted in)':' only'):'Skills source: profile skills (no CV selected)';
+}
+const decisionKeys=['destination','subject','body','cvId'];
+const sameFields=(x,y,keys=decisionKeys)=>keys.every(k=>String(x[k]??'')===String(y[k]??''));
+function sameEditor(a){
+  const form=$('#appform');
+  if(!form)return;
+  const v=Object.fromEntries(new FormData(form));
+  if(v.recordId!==a.id || !sameFields(v,a,[...decisionKeys,'notes','followup']) || (v.reviewed==='on')!==a.reviewed)
+    throw new Error('Unsaved edits. Save the draft, reopen it and review the saved content first.');
+}
+function currentJob(a){
+  const job=all().find(j=>j.id===a.id);
+  if(!job||job.status==='Expired'||C.canonicalJob(job)!==a.jobKey)
+    throw new Error('This job is unavailable, expired or changed. Review the listing again.');
+  return job;
+}
+async function reviewDigest(a,active){
+  const job=currentJob(a);
+  const parts=[workspace,a.id,a.jobKey,job.title,job.company,...decisionKeys.map(k=>a[k]||'')];
+  if(a.cvId){
+    const f=await active.get(a.cvId);
+    if(!f?.blob || f.id!==a.cvId || f.size!==f.blob.size || !f.reviewedText?.trim())
+      throw new Error('Selected original or reviewed text unavailable. Choose a reviewed file and review again.');
+    const hash=await crypto.subtle.digest('SHA-256',await f.blob.arrayBuffer());
+    parts.push(f.name,f.size,f.type,f.reviewedText,Array.from(new Uint8Array(hash)));
+  }
+  return AjuaDemo.sha256(JSON.stringify(parts));
+}
+function resetApproval(a){
+  return {...a,status:'Draft',reviewed:false,reviewDigest:null,approvalDigest:null};
+}
+async function decideApplication(id,next){
+  const a=findApp(id),active=vault,editor=$('#appform');
+  const approving=next==='Approved',simulating=next==='Simulated submitted';
+  let digest=null;
+  if(approving||simulating){
+    checkWorkspaceCopy();sameEditor(a);
+    if(!['review','auto'].includes(state.prefs.mode))throw new Error('Review mode is required for mock approval.');
+    if(!a.reviewed||a.status!==(approving?'Draft':'Approved'))throw new Error('Save a reviewed draft first.');
+    try{
+      if(simulating&&(!a.destination.endsWith('.invalid')||!C.validEmail(a.destination)))
+        throw new Error('Simulation requires a fictional .invalid email destination.');
+      digest=await reviewDigest(a,active);
+      if(!digest||digest!==a.reviewDigest||(simulating&&digest!==a.approvalDigest))
+        throw new Error('Saved details or original changed. Review the draft and file again.');
+    }catch(err){
+      if(active!==vault||!state.applications.includes(a))return;
+      mutate(n=>{n.applications=n.applications.map(x=>x.id===id?resetApproval(x):x);log(n,'Mock review invalidated');});
+      if(editor===$('#appform')&&$('#modal').open)appForm(findApp(id));
+      render();throw err;
+    }
+    if(active!==vault||!state.applications.includes(a)||editor!==$('#appform')||!$('#modal').open)return;
+    sameEditor(a);
+  }
+  let updated=C.transition(a,next);
+  if(approving)updated.approvalDigest=digest;
+  else if(next==='Draft')updated=resetApproval(updated);
+  else updated.approvalDigest=null;
+  mutate(n=>{n.applications=n.applications.map(x=>x.id===id?updated:x);log(n,'Application state: '+next);});
+  appForm(findApp(id));render();
+}
+async function prepareApplication(j){
+  const active=vault,prior=state,selection=state.selectedCv||cvPrimary;
+  const snapshot=await active.inspect();
+  if(active!==vault||state!==prior)return;
+  const id=state.selectedCv||snapshot.primary||'';
+  if((selection||'')!==id)throw new Error('Primary changed. Refresh the vault and review the matching source.');
+  const f=snapshot.files.find(x=>x.id===id);
+  if(id&&(!f?.reviewedText?.trim()||f.reviewedText!==cvFiles.find(x=>x.id===id)?.reviewedText))
+    throw new Error('Selected reviewed text changed or unavailable. Reopen Resume & profile before preparing.');
+  const draft=C.makeDraft(j,state.profile,f?.reviewedText||'');
+  const a={id:j.id,jobKey:C.canonicalJob(j),title:j.title,company:j.company,status:'Draft',
+    subject:draft.subject,body:draft.body,destination:j.sample?'recruitment@example.invalid':j.url||'',
+    cvId:id,skillsSource:skillsSource(f),reviewed:false,simulation:Boolean(j.sample),
+    sourceKind:j.sample?'fictional':'manual',notes:''};
+  mutate(n=>{n.applications.push(a);log(n,'Draft prepared locally');});appForm(a);
+}
+let draftPreview=null;
+async function rebuildPreview(id,includeProfile){
+  const a=findApp(id),form=$('#appform'),active=vault;
+  if(!form||!['Draft','Approved'].includes(a.status))return;
+  const cvId=form.elements.cvId.value,previous=form.elements.body.value;
+  const f=cvId?await active.get(cvId):null;
+  if(form!==$('#appform')||!$('#modal').open||active!==vault||cvId!==form.elements.cvId.value||previous!==form.elements.body.value)return;
+  if(cvId&&!f?.reviewedText?.trim())throw new Error('Review the selected CV in the vault first.');
+  if(includeProfile&&!f)throw new Error('Choose a reviewed CV first. Without a CV, the profile is already the source.');
+  const j=currentJob(a);
+  if(!confirm((includeProfile?'Include matching profile skills alongside this CV for this draft only? ':'')+
+      'Replace the draft message preview using '+(f?f.name:'profile skills')+'? Save explicitly to keep the change.'))return;
+  const draft=C.makeDraft(j,state.profile,f?.reviewedText||'',{includeProfile});
+  draftPreview={id,cvId,label:skillsSource(f,includeProfile)};
+  form.elements.body.value=draft.body;
+  form.elements.reviewed.checked=false;
+  $('#draft-source').textContent=draftPreview.label+' · Save and review again.';
+}
+async function saveApplication(v){
+  const a=findApp(v.recordId),active=vault,editor=$('#appform');
+  const fields=Object.fromEntries([...decisionKeys,'followup','notes'].map(k=>[k,v[k]||'']));
+  const changed=!sameFields(a,fields);
+  if(changed&&!['Planned','Draft','Approved'].includes(a.status))
+    throw new Error('Submitted or closed records cannot change draft content. Update notes only.');
+  const preview=draftPreview?.id===a.id&&draftPreview.cvId===fields.cvId?draftPreview:null;
+  if(a.cvId!==fields.cvId&&!preview&&a.body===fields.body)
+    throw new Error('The original changed. Rebuild the message or edit it for the chosen original first.');
+  let updated={...a,...fields};
+  if(preview)updated.skillsSource=preview.label;
+  else if(a.body!==fields.body||a.cvId!==fields.cvId)updated.skillsSource='Manually edited. Verify all skills and the selected file.';
+  const needsReview=changed||!!preview;
+  if(['Planned','Draft','Approved'].includes(a.status)){
+    if(needsReview||v.reviewed!=='on')updated=resetApproval(updated);
+    else{
+      const digest=await reviewDigest(updated,active);
+      if(active!==vault||editor!==$('#appform')||!state.applications.includes(a))return;
+      if(editor){
+        if(!$('#modal').open)return;
+        const live=Object.fromEntries(new FormData(editor));
+        if(!sameFields(live,v,[...decisionKeys,'notes','followup','reviewed']))
+          throw new Error('The form changed while checking the original. Review and save again.');
+      }
+      if(a.status==='Approved'&&a.approvalDigest!==digest)updated=resetApproval(updated);
+      else updated={...updated,reviewed:true,reviewDigest:digest,status:a.status==='Approved'?'Approved':'Draft'};
+    }
+  }
+  mutate(n=>{n.applications=n.applications.map(x=>x.id===a.id?updated:x);log(n,'Application details saved locally');});
+  endModal();toast(needsReview||a.status==='Approved'&&updated.status==='Draft'?'Changes saved. Reopen the draft and review again.':'Draft saved. No send.');
+}
+function appForm(a){
+  draftPreview=null;
+  const choices=(C.transitions[a.status]||[]).filter(x=>x!=='Approved'&&x!=='Simulated submitted'&&(x!=='Applied'||a.sourceKind!=='fictional'));
+  const cvs=[['','No original selected'],...cvFiles.map(f=>[f.id,f.name])];
+  if(a.cvId&&!cvFiles.some(f=>f.id===a.cvId))cvs.push([a.cvId,'Unavailable original — choose again']);
+  const rebuild=['Approved','Draft'].includes(a.status)?'<div class="actions">'+button('Rebuild from selection','data-rebuild="'+esc(a.id)+'"','secondary')+
+    button('Rebuild with profile skills','data-rebuild="'+esc(a.id)+'" data-profile-skills="yes"','secondary')+'</div>':'';
+  modal('<h2>Application review</h2><p>'+esc(a.title)+' · '+esc(a.company)+'</p>'+notice('Draft only. No outbound message, email, portal submission or attachment transfer. Mock submission uses only a fictional destination ending in .invalid.')+
+    '<p id="draft-source" class="notice">'+esc(a.skillsSource||'Review the source of the saved message.')+'</p>'+
+    '<form id="appform"><input type="hidden" name="recordId" value="'+esc(a.id)+'">'+field('destination','Destination (record only)',a.destination)+field('subject','Subject',a.subject)+area('body','Draft message',a.body,7)+select('cvId','Available device original',cvs,a.cvId||'')+rebuild+field('followup','Follow-up date',a.followup,'date')+area('notes','Interview / application notes',a.notes,3)+'<label class="checkrow"><input type="checkbox" name="reviewed" '+(a.reviewed?'checked':'')+'> I reviewed the saved destination, message and file choice. Save changes first, then reopen to review.</label><div class="actions">'+close+submit('Save draft')+'</div></form><div class="actions">'+(a.status==='Draft'?button('Approve mock draft','data-approve="'+esc(a.id)+'"'):'')+(a.status==='Approved'?button('Simulate submission — no send','data-simulate="'+esc(a.id)+'"','secondary'):'')+choices.map(x=>button('Mark '+x,'data-transition="'+esc(a.id)+'" data-next="'+esc(x)+'"','secondary')).join('')+'</div><p>Current status: '+esc(a.status)+'</p>');
+}
+function agentForm(name){const a=state.agents.find(x=>x.name===name)||{};modal('<h2>'+esc(name)+' — mock configuration</h2><p>No credential, API key or real endpoint accepted.</p><form id="agentform"><input type="hidden" name="provider" value="'+esc(name)+'">'+field('model','Fictional model identifier',a.model||'demo-model')+select('purpose','Purpose',['Job search','Resume matching','Company research','Application drafting'],a.purpose||'Job search')+'<div class="actions">'+close+submit('Save mock configuration')+'</div></form>');}
+function download(name,data,type){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
+function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
+async function handleClick(e){
+  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary]');
+  if(cloudBtn&&(cloudBtn.dataset.revokeDevice||cloudBtn.dataset.cloudSignout||cloudBtn.dataset.syncPrimary)){
+    try{
+      const client=window.AjuaSupabaseAuth.createClient();
+      if(cloudBtn.dataset.cloudSignout){await client.signOut();cloudWorkspace=null;switchWorkspace('guest');toast('Signed out.');return;}
+      if(cloudBtn.dataset.revokeDevice){await client.revokeDevice(cloudBtn.dataset.revokeDevice);await loadCloudWorkspace();render();toast('Device revoked.');return;}
+      if(cloudBtn.dataset.syncPrimary){
+        const primary=cvFiles.find(f=>f.id===cvPrimary);
+        if(!primary||!primary.reviewedText)throw new Error('Choose a primary CV with reviewed text first.');
+        const result=await client.savePrimaryResume(primary.reviewedText,cloudWorkspace?cloudWorkspace.primary_resume_revision:0);
+        await loadCloudWorkspace();render();
+        toast('Primary reviewed text synced. Revision '+result.revision+'. Quota '+result.quota_used_bytes+' / '+result.quota_limit_bytes+' bytes.');return;
+      }
+    }catch(err){toast(err.message||'Action failed.');}
+    return;
+  }
+  const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;const d=b.dataset;
+  try{
+    if(d.workspace){if(backupBusy)throw new Error('Wait until the local backup action finishes.');switchWorkspace(d.workspace);return;}
+    if(d.demoAction){if(backupBusy)throw new Error('Wait until the backup action finishes.');await demoAction(d.demoAction,d.demoArg);return;}
+    if(b.classList&&b.classList.contains('authbtn')&&!cloudSession()){location.href='auth.html';return;}
+    if(d.page){if(d.page==='storage'&&page==='storage')await openStorage();else go(d.page);return;}
+    if('close'in d){$('#modal').close();return;}
+    if(b.id==='mobile'){$('#side').classList.toggle('open');return;}
+    if(d.view){const j=all().find(x=>x.id===d.view);if(j)viewJob(j);return;}
+    requireWork();
+    if(d.save){mutate(n=>{n.saved=n.saved.includes(d.save)?n.saved.filter(x=>x!==d.save):[...n.saved,d.save];});render();}
+    else if(d.hide){mutate(n=>{if(!n.hidden.includes(d.hide))n.hidden.push(d.hide);});endModal();}
+    else if(b.id==='restore-hidden'){mutate(n=>n.hidden=[]);render();}
+    else if(b.id==='addjob'||d.editJob)jobForm(d.editJob);
+    else if(d.removeJob&&confirm('Remove this manual record? Tracked applications remain.')){mutate(n=>{n.jobs=n.jobs.filter(x=>x.id!==d.removeJob);n.saved=n.saved.filter(x=>x!==d.removeJob);});endModal();}
+    else if(b.id==='addcompany'||d.editCompany)companyForm(d.editCompany);
+    else if(d.removeCompany&&confirm('Remove this manual company record?')){mutate(n=>n.companies=n.companies.filter(x=>x.id!==d.removeCompany));render();}
+    else if(b.id==='import-companies')modal('<h2>Import company CSV</h2><p>Paste fictional CSV data (name and location required). Records stay in this browser.</p><form id="csvform">'+area('csv','CSV text','name,location,industry,website,hrEmail,careerEmail,mainEmail,careersUrl,source\n',8)+'<div class="field"><label for="csvfile">Or select CSV file</label><input id="csvfile" type="file" accept=".csv,text/csv"></div><div class="actions">'+close+submit('Import locally')+'</div></form>');
+    else if(b.id==='export-companies'){download('AJUA_demo_companies.csv',C.encodeCompanies(state.companies),'text/csv;charset=utf-8');toast('Local CSV prepared.');}
+    else if(d.track){
+      const j=all().find(x=>x.id===d.track);if(!j)return;if(j.status==='Expired')throw new Error('Expired listing cannot be prepared.');
+      if(state.prefs.mode==='search')throw new Error('Search-only mode does not prepare applications.');
+      const existing=state.applications.find(a=>a.jobKey===C.canonicalJob(j)||a.id===j.id);
+      if(existing){appForm(existing);return;}
+      await prepareApplication(j);
+    }else if(d.app)appForm(findApp(d.app));
+    else if(d.rebuild)await rebuildPreview(d.rebuild,d.profileSkills==='yes');
+    else if(d.approve||d.simulate||d.transition){
+      if(d.transition&&['Approved','Simulated submitted'].includes(d.next))throw new Error('Use the review controls.');
+      await decideApplication(d.approve||d.simulate||d.transition,d.approve?'Approved':d.simulate?'Simulated submitted':d.next);
+    }else if(d.removeApp&&confirm('Remove this local application record?')){mutate(n=>n.applications=n.applications.filter(x=>x.id!==d.removeApp));render();}
+    else if(d.agent)agentForm(d.agent);
+    else if(d.agentTest){mutate(n=>{const a=n.agents.find(x=>x.name===d.agentTest);if(!a)throw new Error('Configure mock agent first.');a.tested=true;log(n,'Mock agent test passed');});render();toast('Mock response passed. No provider call.');}
+    else if(d.agentRevoke){mutate(n=>{n.agents=n.agents.filter(x=>x.name!==d.agentRevoke);log(n,'Mock agent configuration removed');});render();}
+    else if(d.backupMode){if(demoState().busy)throw new Error('Wait for the current operation to finish.');if(backupBusy)throw new Error('Backup already in progress.');backupForm(d.backupMode,d.backupKind);}
+    else if(b.id==='vault-auto-select'){mutate(n=>n.selectedCv='');render();}
+    else if(b.id==='vault-add'){
+      const files=Array.from($('#vault-file').files),active=vault,owner=workspace;if(!files.length)throw new Error('Select files first.');b.disabled=true;let count=0,errors=[];
+      for(const f of files){if(workspace!==owner)break;try{await active.add(f);count++;}catch(ex){errors.push(ex.message);}}
+      if(workspace===owner){await loadVault();toast(count+' local file(s) added'+(errors.length?' · '+errors.join('; '):''));}
+    }else if(d.vaultEdit){
+      const owner=workspace,active=vault,snapshot=await active.inspect();
+      if(workspace!==owner||active!==vault)return;
+      const f=snapshot.files.find(x=>x.id===d.vaultEdit);
+      if(!f)throw new Error('Original unavailable. Reopen the vault.');
+      reviewStart={id:f.id,primary:snapshot.primary,reviewedText:f.reviewedText};
+      modal('<h2>Review resume text</h2><p>'+esc(f.name)+'</p><p>Paste or extract text, then check it before saving. No cloud transfer.</p><form id="vault-textform"><input type="hidden" name="resumeId" value="'+esc(f.id)+'">'+ (f.type==='DOCX'?button('Extract DOCX text locally','data-extract="'+esc(f.id)+'"','secondary'):'<p>PDF extraction is not available in this build; paste text manually.</p>')+area('reviewedText','Reviewed resume text',f.reviewedText,8)+'<label class="checkrow"><input type="checkbox" name="primary" '+(reviewStart.primary===f.id?'checked':'')+'> Make this the only primary reviewed text</label><div class="actions">'+close+submit('Save reviewed text')+'</div></form>');
+    }else if(d.extract){const owner=workspace,f=await vault.get(d.extract);if(!f)return;b.disabled=true;try{const t=await AjuaResumeReader.extract(f.blob);if(workspace===owner&&$('#f-reviewedText'))$('#f-reviewedText').value=t;toast('Extracted main document text; review before saving.');}finally{b.disabled=false;}}
+    else if(d.vaultPrimary){
+      const owner=workspace,active=vault;if(cvPrimary&&cvPrimary!==d.vaultPrimary&&!confirm('Replace the local primary? Previous original and reviewed text remain on this device. Backend text changes only by explicit sync.'))return;
+      await active.choosePrimary(d.vaultPrimary,cvPrimary);if(workspace===owner){await loadVault();render();toast('Primary selected locally. Backend unchanged.');}
+    }
+    else if(d.vaultSelect){if(!cvFiles.some(f=>f.id===d.vaultSelect&&f.reviewedText))throw new Error('Review this resume before matching.');mutate(n=>n.selectedCv=d.vaultSelect);render();toast('Resume selected for local matching.');}
+    else if(d.vaultDownload){const owner=workspace,f=await vault.get(d.vaultDownload);if(f&&workspace===owner)download(f.name,f.blob);}
+    else if(d.vaultRemove&&confirm('Remove this browser original and reviewed text? Any explicitly synced backend primary remains until replaced; no backend deletion is performed.')){const owner=workspace;await vault.remove(d.vaultRemove);if(workspace===owner){mutate(n=>{if(n.selectedCv===d.vaultRemove)n.selectedCv='';
+        n.applications=n.applications.map(a=>a.cvId===d.vaultRemove&&['Draft','Approved'].includes(a.status)?resetApproval(a):a);});await loadVault();}}
+  }catch(err){toast(err.message||'Action failed.');}
+}
+async function handleSubmit(e){
+  e.preventDefault();const f=e.target,id=f.getAttribute('id'),v=Object.fromEntries(new FormData(f));
+  const owner=workspace;
+  try{
+    if(id==='filterform'){
+      Object.assign(filters,{query:v.query,region:v.region,category:v.category,type:v.type,workMode:v.workMode,sort:v.sort,activeOnly:v.activeOnly==='on'});
+      if(canWork())mutate(n=>{if(v.cv&&!cvFiles.some(f=>f.id===v.cv&&f.reviewedText))throw new Error('Selected reviewed resume unavailable.');n.selectedCv=v.cv||'';});render();return;
+    }
+    requireWork();
+    if(id==='profileform'){
+      if(workspace==='cloud'){
+        const client=window.AjuaSupabaseAuth.createClient();
+        const result=await client.saveProfile({fullName:v.name,jobTitle:v.title,location:v.location,skills:v.skills},cloudWorkspace?cloudWorkspace.profile_revision:0);
+        mutate(n=>{n.profile={...n.profile,...v};log(n,'Profile synced to cloud');});
+        await loadCloudWorkspace();render();
+        toast('Profile saved to cloud. Revision '+result.revision+'. Quota '+result.quota_used_bytes+' / '+result.quota_limit_bytes+' bytes.');return;
+      }
+      if(v.email&&!v.email.toLowerCase().endsWith('.invalid'))throw new Error('Use a fictional .invalid email only.');mutate(n=>{n.profile={...n.profile,...v};log(n,'Profile changed locally');});render();toast('Profile saved locally.');return;}
+    if(id==='companysearch'){companyQuery=v.companyQuery;render();return;}
+    if(id==='jobform'){
+      if(v.url&&!C.httpUrl(v.url)||v.source&&!C.httpUrl(v.source))throw new Error('Use valid HTTP(S) links.');
+      const j={...v,id:v.recordId||uid(),skills:v.skills.split(',').map(x=>x.trim()).filter(Boolean),sample:false};delete j.recordId;
+      if(C.jobDuplicate(j,state.jobs))throw new Error('Duplicate job record.');
+      mutate(n=>{n.jobs=n.jobs.filter(x=>x.id!==j.id).concat(j);log(n,'Manual job saved');});endModal();toast('Manual job saved.');
+    }else if(id==='companyform'){
+      const c=C.verifyCompany({...v,id:v.recordId||uid(),sample:false});delete c.recordId;
+      if(state.companies.some(x=>x.id!==c.id&&C.companyKey(c)===C.companyKey(x)))throw new Error('Duplicate company record.');
+      mutate(n=>{n.companies=n.companies.filter(x=>x.id!==c.id).concat(c);log(n,'Manual company saved');});endModal();
+    }else if(id==='csvform'){
+      const file=$('#csvfile').files[0];if(file&&file.size>2000000)throw new Error('CSV test limit is 2 MB.');
+      const text=file?await file.text():v.csv;if(owner!==workspace)return;
+      const {valid,errors}=C.decodeCompanies(text);let added=0,duplicates=0;
+      mutate(n=>{for(const c of valid){if(n.companies.some(x=>C.companyKey(c)===C.companyKey(x))){duplicates++;continue;}n.companies.push({...c,id:uid(),sample:false});added++;}log(n,'CSV imported locally');});endModal();toast(added+' added · '+duplicates+' duplicates · '+errors.length+' invalid'+(errors.length?' · '+errors.slice(0,3).join('; '):''));
+    }else if(id==='appform'){
+      await saveApplication(v);
+    }else if(id==='agentform'){
+      if(!providers.some(x=>x[0]===v.provider))throw new Error('Unknown mock provider.');
+      mutate(n=>{n.agents=n.agents.filter(x=>x.name!==v.provider).concat({name:v.provider,model:v.model,purpose:v.purpose,tested:false});log(n,'Mock agent configuration saved');});endModal();
+    }else if(id==='prefs'){
+      mutate(n=>n.prefs={...n.prefs,mode:v.mode,location:v.location,salary:v.salary,language:v.language,daily:v.daily==='on'});render();toast('Preferences saved; no automation activated.');
+    }else if(id==='backupform'){
+      if(backupBusy)throw new Error('Backup already in progress.');
+      if(!['export','import'].includes(v.mode)||!['resumes','archive'].includes(v.kind))throw new Error('Unknown backup action.');
+      const active=vault,client=demoState(owner).client,kind=v.kind,pass=v.passphrase;
+      if(v.mode==='export'&&pass!==v.repeat)throw new Error('Passphrases do not match.');
+      const file=$('#backup-file')?.files[0];
+      if(v.mode==='import'&&(!file||file.size>AjuaBackup.MAX_ENVELOPE))throw new Error('Select a valid bounded .ajuabackup file.');
+      // Remove passphrase from the form immediately. It is never persisted.
+      for(const k of ['passphrase','repeat']){if(f.elements?.[k])f.elements[k].value='';delete v[k];}
+      backupBusy=true;const submitButton=f.querySelector?.('button[type=submit]');if(submitButton)submitButton.disabled=true;
+      try{
+        if(v.mode==='export'){
+          const data=kind==='resumes'?await AjuaBackup.packResumes(await active.inspect()):await client.exportCopies();
+          const sealed=await AjuaBackup.seal(owner,kind,data,pass);
+          if(workspace!==owner)return;
+          download('AJUA-V061-'+owner+'-'+kind+'-'+Date.now()+'.ajuabackup',sealed,'application/octet-stream');
+          endModal();toast('Encrypted backup download prepared. Verify and keep the file.');
+        }else{
+          const data=await AjuaBackup.open(owner,kind,await file.text(),pass);
+          let result;
+          if(kind==='resumes'){
+            const snapshot=await AjuaBackup.unpackResumes(data,AjuaVault.validateFile,AjuaVault.validateText);
+            if(workspace!==owner)return;
+            if(!confirm('Import '+snapshot.files.length+' verified resume file(s) into '+workspaceLabel()+'? Existing originals will not be overwritten.'))return;
+            result=await active.importResumes(snapshot);
+          }else{
+            if(workspace!==owner)return;
+            if(!confirm('Import verified archive copies locally? No server write or plan replay will occur.'))return;
+            result=await client.importCopies(data);
+          }
+          if(workspace!==owner)return;
+          const summary='Imported '+result.added+' record(s)'+(result.skipped?' · '+result.skipped+' already present':'')+'.';
+          if(kind==='archive'){
+            // Import has committed locally. A failed GET must not be reported as a failed import.
+            const d=demoState(owner);
+            d.refreshToken=null;d.snapshot=null;d.device=null;d.preview=null;d.message='Reading the latest backend index…';
+            endModal();
+            const fresh=await demoRefresh(owner);
+            if(workspace===owner)toast(summary+(fresh?' Backend index refreshed.':' Copies retained. Refresh backend & journal to reconnect.'));
+          }else{
+            endModal();await loadVault();
+            if(workspace===owner)toast(summary+' Backend unchanged.');
+          }
+        }
+      }finally{backupBusy=false;if(submitButton)submitButton.disabled=false;}
+    }else if(id==='vault-textform'){
+      const active=vault,text=AjuaVault.validateText(v.reviewedText),expected=reviewStart;
+      if(!expected||expected.id!==v.resumeId)throw new Error('Reopen this review first.');
+      if(v.primary==='on'&&expected.primary&&expected.primary!==v.resumeId&&!confirm('Replace the local primary? Previous reviewed text is retained. Backend remains unchanged until explicit sync.'))return;
+      await active.updateText(v.resumeId,text,v.primary==='on',expected);
+      if(owner!==workspace||vault!==active||reviewStart!==expected)return;
+      reviewStart=null;
+      endModal();toast('Reviewed text saved locally.');await loadVault();
+    }
+  }catch(err){toast(err.message||'Unable to save.');}
+}
+// V0.5: explicit synthetic sync, no automatic upload/import or external service.
+const demoStates=new Map();
+const demoLocalKey=id=>'ajua-careers-v061-ui-'+id;
+function demoState(owner=workspace){
+  if(!demoStates.has(owner))demoStates.set(owner,{client:AjuaDemo.createClient({workspace:owner}),snapshot:null,local:null,device:null,busy:false,message:'Refresh the local backend before writing.',error:false,preview:null});
+  return demoStates.get(owner);
+}
+const demoBtn=(label,action,arg='',disabled=false)=>button(label,'data-demo-action="'+esc(action)+'" data-demo-arg="'+esc(arg)+'" '+(disabled?'disabled':''),'secondary');
+function demoUsage(d){
+  const u=d.snapshot?.usage;
+  return u?'<div class="demo-grid"><div><strong>'+u.usedBytes.toLocaleString()+' / 1,000,000 B</strong><p>Local SQLite logical quota · '+u.warning+'% warning level · epoch '+u.epoch+'</p></div><div>'+Object.entries(u.byPriority).map(([p,n])=>'<div>'+p+' — '+n.toLocaleString()+' B</div>').join('')+'</div></div><div class="quota-track"><span style="width:'+Math.min(100,u.usedBytes/10000)+'%"></span></div>':'<p>No backend snapshot loaded. Refresh to connect to loopback.</p>';
+}
+function demoControls(d){
+  const b=d.busy;
+  if(page==='profile')return '<h3>Sync reviewed synthetic fields</h3><p>Backend revisions: profile '+(d.snapshot?.records.find(r=>r.kind==='profile')?.revision||0)+' · primary '+(d.snapshot?.records.find(r=>r.kind==='primary_resume')?.revision||0)+'.</p><p>First save the profile or review a local resume. Sync sends only allowlisted profile fields or the single selected primary reviewed text to this machine\'s SQLite demo. Contact email, original file, alternate CV and filenames remain browser-only. Removing a local original does not delete previously synced backend text.</p><div class="actions">'+demoBtn('Sync saved profile','profile','',b||!d.snapshot)+demoBtn('Load backend profile into editor','load-profile','',b||!d.snapshot)+demoBtn('Sync primary reviewed text','primary','',b||!d.snapshot||!cvPrimary)+demoBtn('View synced primary text','view-primary','',b||!d.snapshot?.records.some(r=>r.kind==='primary_resume'))+'</div>';
+  if(page==='saved')return '<h3>Sync saved job references</h3><p>Sync is explicit. Removing a browser shortlist item does not delete its backend record.</p>'+all().filter(j=>state.saved.includes(j.id)).map(j=>'<div class="demo-row">'+esc(j.title)+' '+demoBtn('Sync reference','job',j.id,b||!d.snapshot)+'</div>').join('');
+  if(page==='companies')return '<h3>Sync fictional company contacts</h3><p>Only fictional .invalid links/emails accepted for sync; the preferred contact is stored, not opened.</p>'+allCompanies().map(c=>'<div class="demo-row">'+esc(c.name)+' '+demoBtn('Sync company','company',c.id,b||!d.snapshot)+'</div>').join('');
+  if(page==='applications')return '<h3>Sync simulated application reference</h3><p>Real sending status is never synced. A simulated submission is stored as Approved; no message, attachment or destination is transmitted.</p>'+state.applications.map(a=>'<div class="demo-row">'+esc(a.title)+' '+demoBtn('Sync reference','application',a.id,b||!d.snapshot)+'</div>').join('');
+  if(page==='agents')return '<h3>Sync disconnected agent metadata</h3>'+state.agents.map(a=>'<div class="demo-row">'+esc(a.name)+' '+demoBtn('Sync metadata','agent',a.name,b||!d.snapshot)+'</div>').join('');
+  if(page==='settings')return '<p>Supported job-location preference is synced with the profile. Other preferences remain browser-local.</p>'+demoBtn('Sync saved profile & preferences','profile','',b||!d.snapshot);
+  return '';
+}
+function restoreControl(record,local,busy){
+  const exact=local.copies.some(c=>c.id===AjuaDemo.copyId(record)&&c.bytes===record.bytes&&c.deviceId===record.deviceId);
+  return exact?demoBtn('Restore exact device copy','restore',record.kind+'/'+record.key,busy):
+    '<small>Matching copy unavailable here. Import the matching archive and refresh the index.</small>';
+}
+function demoPanel(full=false){
+  const d=demoState(),b=d.busy,l=d.local||{operations:[],copies:[]};
+  const snapshot=d.snapshot;
+  let h='<section class="demo-panel" id="demo-panel"><div class="section-head"><div><span class="demo-pill">SYNTHETIC LOCAL DEMO · NOT AUTHENTICATION</span><h2>Local backend & device sync</h2></div>'+demoBtn('Refresh backend & journal','refresh','',b)+'</div>'+
+   '<p class="muted">No external services. Explicit local writes only. Browser records and backend records are separate; review existing revision before replacing. Use fictional data only.</p>'+
+   '<div id="demo-status" role="status" class="demo-status '+(d.error?'demo-error':'')+'">'+esc(d.busy?'Working… '+d.message:d.message)+'</div>'+demoUsage(d)+demoControls(d);
+  if(full){
+    const dev=d.device;
+    h+='<section class="panel compact-panel"><h3>Transactional migration lab</h3><p>Seed only a nearly empty workspace with fixed fictional P2/P3 records. Stage a 200 KB synthetic P2 record, then save/read back/verify each copy in IndexedDB before acknowledgement and commit. The server holds cloud-simulated data until commit.</p>'+
+      '<div class="formgrid">'+select('demo-online','Simulated device availability',[['yes','Online'],['no','Offline']],dev?.online?'yes':'no')+
+      field('demo-capacity','Advertised free capacity (bytes)',dev?.capacity??0,'number','min="0" max="4000000" step="1"')+'</div>'+
+      '<p>Current advertised capacity: '+(dev?dev.capacity.toLocaleString()+' B':'Unknown')+'. This is a synthetic limit, not actual browser quota.</p>'+
+      '<div class="actions">'+demoBtn('Save simulated device state','device','',b||!dev)+demoBtn('Seed synthetic quota lab','seed','',b||!snapshot)+demoBtn('Stage 200 KB write','stage','',b||!snapshot)+'</div></section>';
+  }
+  h+='<h3>Durable operation journal</h3><p class="muted">Prepared data survives reload; failed writes retain the same request ID. Pending copy does not release backend data. Abort preserves all copies and incoming data.</p><div class="demo-list">'+
+  (l.operations.length?l.operations.map(o=>'<div class="demo-row"><strong>'+esc(o.action+' · '+o.kind+'/'+o.key)+'</strong><small>'+esc(o.phase+(o.error?' · '+o.error+' — '+o.message:''))+'</small><div class="actions">'+
+    (!['done','aborted'].includes(o.phase)?demoBtn(o.planId?'Copy / verify / commit or retry':'Retry same request','retry',o.id,b):'')+
+    (o.planId&&['pending','commit-ready'].includes(o.phase)?demoBtn('Abort plan','abort',o.id,b):'')+'</div></div>').join(''):'<p>No staged operations in this browser.</p>')+'</div>';
+  if(full){
+    h+='<h3>Backend record index</h3><p class="muted">Locations reflect the persisted SQLite record index. Device-only payloads are not in backend rows.</p><div class="demo-list">'+
+    (snapshot?.records.length?snapshot.records.map(r=>'<div class="demo-row"><strong>'+esc(r.kind+'/'+r.key)+'</strong><small>'+esc(r.priority+' · revision '+r.revision+' · '+r.bytes+' B · '+(r.location==='cloud'?'Local SQLite':'Device-only'))+'</small>'+
+      (r.location==='cloud'?demoBtn('Read backend record','read',r.kind+'/'+r.key,b):restoreControl(r,l,b))+'</div>').join(''):'<p>No records in the loaded snapshot.</p>')+'</div>';
+    h+='<h3>Device archive</h3><p>'+l.copies.length+' copy/copies stored by this browser. Copies are retained after restore or abort. Browser eviction remains possible. Export verified copies separately; the journal and backend are not backed up by this action.</p>'+backupActions('archive');
+    if(snapshot?.plans.length)h+='<h3>Pending backend plans</h3>'+snapshot.plans.map(p=>'<div class="demo-row">'+esc(p.id)+(l.operations.some(o=>o.planId===p.id)?' · journal linked':demoBtn('Abort orphan plan','orphan',p.id,b))+'</div>').join('');
+    if(d.preview)h+='<h3>Backend read-back</h3><pre>'+esc(d.preview)+'</pre>';
+  }
+  return h+'</section>';
+}
+async function demoRefresh(owner,keepMessage=false){
+  const d=demoState(owner),token=Symbol('refresh');
+  d.refreshToken=token;
+  let local=null;
+  try{
+    local=await d.client.local();
+    if(token!==d.refreshToken)return false;
+    const [snapshot,device]=await Promise.all([d.client.sync(),d.client.device()]);
+    if(token!==d.refreshToken)return false;
+    d.local=local;d.snapshot=snapshot;d.device=device;
+    if(!keepMessage){d.message='Connected to synthetic local SQLite. Revision snapshot refreshed.';d.error=false;}
+  }catch(e){
+    if(token!==d.refreshToken)return false;
+    d.local=local;d.snapshot=null;d.device=null;d.preview=null;d.error=true;
+    d.message=(local?(e.code||'BACKEND_UNAVAILABLE')+' — ':'Device journal unavailable — no transfer: ')+e.message;
+  }
+  if(workspace===owner)render();
+  return Boolean(d.snapshot);
+}
+function demoExpected(d,kind,key){
+  if(!d.snapshot)throw new Error('Refresh backend first.');
+  const r=d.snapshot.records.find(r=>r.kind===kind&&r.key===key);
+  if(r?.location==='device')throw new Error('Restore the device-only record before replacing it.');
+  return r?.revision||0;
+}
+async function demoQueue(d,kind,key,data){
+  const revision=demoExpected(d,kind,key);
+  if(revision>0&&!confirm('Replace the synthetic backend record at displayed revision '+revision+'? A concurrent change will be rejected.'))return null;
+  return d.client.queue(kind,key,data,revision);
+}
+function demoOnlyReference(value){
+  if(!value)return '';
+  if(C.validEmail(value)&&value.toLowerCase().endsWith('.invalid'))return value;
+  const url=C.httpUrl(value);if(url&&new URL(url).hostname.endsWith('.invalid'))return url;
+  throw new Error('Sync only fictional .invalid contact/address references.');
+}
+async function demoAction(action,arg){
+  const owner=workspace;if(!['demo-a','demo-b'].includes(owner))return;
+  const d=demoState(owner);if(d.busy)return;d.busy=true;d.refreshToken=null;d.error=false;d.message='Performing '+action+'…';
+  const ui=structuredClone(state),primary=cvFiles.find(f=>f.id===cvPrimary);
+  // Capture form values before render, which replaces the form controls.
+  const deviceOnline=$('#f-demo-online')?.value==='yes',deviceCapacity=Number($('#f-demo-capacity')?.value);
+  render();
+  try{
+    let done;
+    if(action==='refresh'){await demoRefresh(owner);return;}
+    if(['profile','load-profile','job','company','agent','application'].includes(action))checkWorkspaceCopy();
+    if(!d.snapshot&&!['retry','abort'].includes(action))throw new Error('Refresh backend first.');
+    if(action==='profile'){const p=ui.profile;done=await demoQueue(d,'profile','primary',{name:p.name||'',title:p.title||'',location:p.location||'',skills:p.skills||'',preferences:{roles:p.title?[p.title]:[],locations:[...new Set([p.target,ui.prefs.location].filter(Boolean))],remote:false}});}
+    else if(action==='load-profile'){
+      const r=await d.client.getRecord('profile','primary');
+      if(workspace!==owner)return;
+      if(!confirm('Load backend profile fields into the browser editor? Browser-only fields remain.'))return;
+      mutate(n=>{n.profile={...n.profile,name:r.data.name,title:r.data.title,location:r.data.location,skills:r.data.skills,target:r.data.preferences.locations[0]||''};});
+      d.message='Backend profile loaded; browser-only fields preserved.';
+    }
+    else if(action==='view-primary'){
+      const r=await d.client.getRecord('primary_resume','primary');
+      if(workspace!==owner)return;
+      modal('<h2>Synced primary reviewed text</h2>'+notice('Read-only backend text. No original attachment is available from SQLite. Reselect the original locally to attach it.')+
+        '<p>Revision '+esc(r.revision)+'</p><textarea aria-label="Synced primary reviewed text" rows="12" readonly>'+esc(r.data.reviewedText)+'</textarea><div class="actions">'+close+'</div>');
+      d.message='Read-only primary text loaded; local vault unchanged.';
+    }
+    else if(action==='primary'){
+      if(!primary?.reviewedText)throw new Error('Select a reviewed primary text first.');
+      const active=vault,fresh=await active.inspect();
+      if(active!==vault||workspace!==owner)return;
+      const file=fresh.files.find(x=>x.id===fresh.primary);
+      if(!file||file.id!==primary.id||file.reviewedText!==primary.reviewedText)
+        throw new Error('Primary changed in another tab. Review the current selection before syncing.');
+      done=await demoQueue(d,'primary_resume','primary',{reviewedText:file.reviewedText,facts:{}});
+    }
+    else if(action==='job'){
+      const j=[...ui.jobs,...samples].find(x=>x.id===arg&&ui.saved.includes(x.id));if(!j)throw new Error('Saved job not found.');
+      done=await demoQueue(d,'saved_job',j.id,{title:j.title,companyId:'co-'+await AjuaDemo.sha256(C.normalize(j.company)),location:j.location,reference:demoOnlyReference(j.url||''),favorite:true});
+    }
+    else if(action==='company'){
+      const c=[...ui.companies,...sampleCompanies].find(x=>x.id===arg);if(!c)throw new Error('Company not found.');
+      const contact=C.selectContact(c),map={'HR / recruitment':'hr','Careers email':'careers-email','Careers website':'careers-url','General corporate':'general'};
+      done=await demoQueue(d,'company',c.id,{name:c.name,channel:map[contact?.kind]||'general',contact:demoOnlyReference(contact?.value||''),evidence:'Fictional local demo',favorite:false});
+    }
+    else if(action==='application'){
+      const a=ui.applications.find(x=>x.id===arg);if(!a)throw new Error('Application reference not found.');
+      if(a.status==='Approved'){
+        const active=vault;
+        let issue;
+        try{
+          if(!a.reviewed||!a.approvalDigest||a.approvalDigest!==await reviewDigest(a,active))
+            issue='The approved draft changed. Review again before syncing.';
+        }catch(e){issue=e.message;}
+        if(workspace!==owner||active!==vault)return;
+        checkWorkspaceCopy();
+        if(!state.applications.some(x=>x.id===a.id&&x.approvalDigest===a.approvalDigest&&x.status===a.status))
+          throw new Error('Draft changed. Review it before syncing.');
+        if(issue){
+          mutate(n=>{n.applications=n.applications.map(x=>x.id===a.id?resetApproval(x):x);});
+          throw new Error(issue);
+        }
+      }
+      const statuses=['Planned','Draft','Approved','Interview','Offer','Rejected','Withdrawn','Closed'];
+      const status=a.status==='Simulated submitted'?'Approved':statuses.includes(a.status)?a.status:'Draft';
+      done=await demoQueue(d,'application_core',a.id,{jobId:a.id,dedupeKey:'job-'+await AjuaDemo.sha256(a.jobKey),status,companyId:'co-'+await AjuaDemo.sha256(C.normalize(a.company))});
+    }
+    else if(action==='agent'){
+      const a=ui.agents.find(x=>x.name===arg);if(!a)throw new Error('Agent metadata not found.');
+      done=await demoQueue(d,'agent_metadata','agent-'+await AjuaDemo.sha256(a.name),{provider:a.name,purpose:a.purpose,model:a.model,connected:false,scopes:[]});
+    }
+    else if(action==='device'){await d.client.setDevice(deviceOnline,deviceCapacity);d.message='Synthetic device state saved.';}
+    else if(action==='seed'){await d.client.seed();d.message='Six fixed synthetic quota records committed atomically.';}
+    else if(action==='stage'){if(d.snapshot.records.some(r=>r.key==='lab-incoming'))throw new Error('Lab incoming already exists; no overwrite performed.');done=await demoQueue(d,'application_detail','lab-incoming',{applicationId:'fictional-lab',notes:'x'.repeat(200000),draft:''});}
+    else if(action==='retry'){done=await d.client.retry(arg);}
+    else if(action==='abort'){done=await d.client.abort(arg);}
+    else if(action==='orphan'){if(!confirm('Abort orphan plan? Cloud records will stay intact.'))return;await d.client.abortOrphan(arg);d.message='Orphan plan aborted; cloud-simulated data retained.';}
+    else if(action==='read'){const [k,key]=arg.split('/');const v=await d.client.getRecord(k,key);d.preview=JSON.stringify(v,null,2).slice(0,2500);d.message='Read-back successful (preview limited to 2500 characters).';}
+    else if(action==='restore'){
+      const [k,key]=arg.split('/'),r=d.snapshot.records.find(x=>x.kind===k&&x.key===key&&x.location==='device');
+      if(!r)throw new Error('Refresh to find the device record.');done=await d.client.restore({kind:r.kind,key:r.key,revision:r.revision,bytes:r.bytes,sha256:r.sha256});
+    }
+    if(done)d.message=done.phase==='pending'?'Pending plan: cloud-simulated records retained. Use Copy / verify / commit in journal.':done.phase==='aborted'?'Plan aborted; incoming and copies retained.':'Local backend committed. Journal and copies retained.';
+    await demoRefresh(owner,true);
+  }catch(e){d.error=true;d.message=(e.code?e.code+' — ':'')+e.message;try{d.local=await d.client.local();}catch{}}
+  finally{d.busy=false;if(workspace===owner)render();}
+}
+
+document.addEventListener('click',handleClick);
+document.addEventListener('submit',handleSubmit);
+async function openStorage(){
+  if(!canWork()||page!=='storage'||backupBusy||demoState().busy)return;
+  await demoAction('refresh');
+}
+window.addEventListener('hashchange',()=>{route();return openStorage();});
+{const client=window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient():null;
+  if(client&&client.currentSession()){switchWorkspace('cloud');client.refreshSession();}
+  route();loadCloudWorkspace();}
