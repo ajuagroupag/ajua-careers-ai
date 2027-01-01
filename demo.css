@@ -21,8 +21,40 @@
 .live-group-head{margin-top:22px}
 .live-location-divider{border-top:3px solid #2854cd;margin:30px 0 6px;padding-top:0;position:relative;text-align:center}
 .live-location-divider span{display:inline-block;transform:translateY(-50%);background:#fff;padding:2px 14px;border:2px solid #2854cd;border-radius:999px;color:#2854cd;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
-/* V0.18 connect-your-AI cards + Ask your AI panel */
+/* V0.19 connect-your-AI cards + Ask your AI panel */
 .agent .byo-form .field{margin-bottom:10px}
 .agent .byo-form input{width:100%}
 #askaiform{align-items:end}
 #askaiform .field{flex:1;min-width:min(320px,100%);margin:0}
+
+/* V0.19 Connectors-style AI agents page: Available/Connected tabs,
+   connector cards, per-agent connect panel with step-by-step API-key note. */
+.connector-tabs{display:flex;gap:6px;background:#e9eef5;border:1px solid var(--line,#e2e7ee);border-radius:999px;padding:5px;margin:4px 0 16px;max-width:460px}
+.connector-tab{flex:1;border:0;background:transparent;color:var(--muted,#68758a);font-weight:700;padding:10px 14px;border-radius:999px;min-height:44px}
+.connector-tab.active{background:#fff;color:var(--ink,#19283c);box-shadow:0 1px 4px #12233d26}
+.connector-grid{align-items:start}
+.connector-card{min-width:0;overflow-wrap:break-word}
+.connector-head{display:flex;gap:12px;align-items:flex-start}
+.connector-head .company-icon{margin-bottom:0;flex:0 0 auto}
+.connector-head h3{margin-top:2px}
+.connector-card .connector-status{margin:4px 0 0}
+.connector-card>.actions .btn{width:100%}
+.connect-panel{margin-top:14px;border-top:1px solid var(--line,#e2e7ee);padding-top:6px;display:grid;gap:14px}
+.connect-option{border:1px solid var(--line,#e2e7ee);border-radius:10px;padding:14px;background:#f8fafc;min-width:0}
+.connect-option h4{margin:0 0 8px;font-size:15px}
+.connect-option p{margin:0 0 10px;font-size:14px}
+.connect-option .btn{width:100%;text-align:center}
+.connect-badge{display:inline-block;background:#e4f5ec;color:#16784c;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;vertical-align:middle}
+.connect-official{display:block}
+.connect-steps-title{font-weight:700;color:var(--ink,#19283c)}
+.connect-steps{margin:0 0 14px;padding-left:22px;display:grid;gap:7px;color:var(--muted,#68758a);font-size:14px;line-height:1.55}
+.connect-panel .byo-form .field{margin-bottom:10px}
+.connect-panel .byo-form input{width:100%}
+.connect-panel .actions .btn{flex:1 1 140px}
+@media(max-width:1100px){.connector-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+  .connector-tabs{max-width:none}
+  .connector-grid{grid-template-columns:minmax(0,1fr)}
+  .connector-card .actions .btn,.connect-option .btn{width:100%}
+  .connect-panel .actions{flex-direction:column;align-items:stretch}
+}

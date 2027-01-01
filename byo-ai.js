@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.18 - Bring your own AI (BYO) provider keys.
+// AJUA Careers AI V0.19 - Bring your own AI (BYO) provider keys.
 //
 // Security model (read before changing):
 // - The user's OWN provider API key (Gemini / OpenAI / Claude) is stored
@@ -17,26 +17,90 @@
 (function (global) {
   "use strict";
 
+  // Connect metadata (V0.19): the AI agents page renders its
+  // Connectors-style cards/panels from this, and tests assert it.
+  // Account-connect (OAuth / "sign in and use my plan") is NOT available
+  // for any provider here and must never be faked:
+  // - ChatGPT/OpenAI: plan-usage connect for hosted apps is a limited
+  //   partner trial needing OpenAI approval; no client ID, no connect.
+  // - Claude: "Sign in with Claude" is identity only and subscription
+  //   tokens may not be used in third-party apps.
+  // - Gemini: Google sign-in does not grant Gemini API usage.
+  // The supported route for all three is the user's own API key below.
   var PROVIDERS = {
     gemini: {
       id: "gemini",
       label: "Gemini",
+      connectName: "Gemini",
+      description: "Google Gemini models for job-search help, CV drafting and match explanations.",
       defaultModel: "gemini-flash-latest",
       keyHint: "Google AI Studio API key",
+      officialKeyUrl: "https://aistudio.google.com/apikey",
+      officialKeyLabel: "Open Google AI Studio API keys",
+      accountConnect: {
+        available: false,
+        status: "coming_soon",
+        buttonLabel: "Connect Google account \u2014 coming soon",
+        note: "Signing in with a Google account does not grant Gemini API usage, so account connect is not available yet. Use an AI Studio API key below \u2014 that is Google's supported route.",
+      },
+      billingNote: "Gemini API has a free tier with rate limits; heavier use needs billing on your Google Cloud project. Charges, if any, are on your Google account, never on AJUA Careers AI.",
+      apiKeySteps: [
+        "Open the official Google AI Studio API keys page with the button above.",
+        "Sign in with your Google account, choose Create API key, and name the key \u201cAJUA Careers AI\u201d if asked. The free tier is enough to start.",
+        "Copy the new API key.",
+        "Come back here and paste the key in the box below.",
+        "Tap Connect, then Test connection to check it works.",
+      ],
     },
     openai: {
       id: "openai",
       label: "OpenAI",
+      connectName: "ChatGPT / OpenAI",
+      description: "OpenAI models (the ChatGPT maker) for job-search help, CV drafting and match explanations.",
       defaultModel: "gpt-4o-mini",
       keyHint: "OpenAI API key (sk-...)",
+      officialKeyUrl: "https://platform.openai.com/api-keys",
+      officialKeyLabel: "Open OpenAI API keys",
+      accountConnect: {
+        available: false,
+        status: "coming_soon",
+        buttonLabel: "Connect ChatGPT account \u2014 coming soon",
+        note: "Connecting a ChatGPT account so an app can use your ChatGPT plan is a limited OpenAI partner trial and needs OpenAI approval, so it is not available yet. Use an OpenAI API key below \u2014 that is OpenAI's supported route.",
+      },
+      billingNote: "OpenAI API billing is separate from a ChatGPT Plus/Pro subscription: add credit on the OpenAI platform and API use is charged to your OpenAI account, never to AJUA Careers AI.",
+      apiKeySteps: [
+        "Open the official OpenAI API keys page with the button above.",
+        "Sign in (your ChatGPT login works), add API credit under Billing if needed, choose Create new secret key, and name it \u201cAJUA Careers AI\u201d.",
+        "Copy the secret key right away \u2014 OpenAI shows it only once.",
+        "Come back here and paste the key in the box below.",
+        "Tap Connect, then Test connection to check it works.",
+      ],
     },
     claude: {
       id: "claude",
       label: "Claude",
+      connectName: "Claude",
+      description: "Anthropic Claude models for job-search help, CV drafting and match explanations.",
       // Editable in the UI, so the user can correct it if Anthropic
       // renames models. claude-haiku-4-5 is the current Haiku alias.
       defaultModel: "claude-haiku-4-5",
       keyHint: "Anthropic API key (sk-ant-...)",
+      officialKeyUrl: "https://platform.claude.com/settings/keys",
+      officialKeyLabel: "Open Claude API keys",
+      accountConnect: {
+        available: false,
+        status: "coming_soon",
+        buttonLabel: "Connect Claude account \u2014 coming soon",
+        note: "\u201cSign in with Claude\u201d only proves who you are; it does not let another app use Claude or bill your Claude plan, so account connect is not available yet. Use a Claude API key below \u2014 that is Anthropic's supported route.",
+      },
+      billingNote: "Claude API billing is separate from a Claude Pro/Max subscription: buy credits in the Claude Console and API use is charged to your Anthropic account, never to AJUA Careers AI.",
+      apiKeySteps: [
+        "Open the official Claude Console API keys page with the button above.",
+        "Sign in, buy API credits under Settings > Billing if needed, choose Create key, and name it \u201cAJUA Careers AI\u201d.",
+        "Copy the key right away \u2014 the Console shows it only once.",
+        "Come back here and paste the key in the box below.",
+        "Tap Connect, then Test connection to check it works.",
+      ],
     },
   };
   var PROVIDER_IDS = Object.keys(PROVIDERS);

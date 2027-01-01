@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.18 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.19 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,9 +49,9 @@ async function persistCloudApplications(items){
 // countries / remote below a clear divider.
 const liveJobs={query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false};
 const cloudProfileField=(cloudKey,localKey)=>(cloudWorkspace&&cloudWorkspace.profile&&cloudWorkspace.profile[cloudKey])||state.profile[localKey]||'';
-// V0.18 bring your own AI: user's own provider key stays encrypted on this
+// V0.19 bring your own AI: user's own provider key stays encrypted on this
 // device (demo/byo-ai.js); built-in AJUA AI (Gemini gateway) is the default.
-const byo={status:null,loading:false};
+const byo={status:null,loading:false,filter:'available',openPanel:null};
 const askAi={text:'',status:'idle',suggestions:null,error:''};
 const byoClient=()=>window.AjuaByoAi?window.AjuaByoAi.createByoAi():null;
 async function loadByoStatus(){
@@ -314,43 +314,92 @@ function storagePage(){
 }
 function agentsPage(){
   if(workspace==='cloud'){
-    const card=(icon,name,status,desc,actions)=>'<article class="agent"><div class="company-icon">'+esc(icon)+'</div><h3>'+esc(name)+'</h3><p><b>'+esc(status)+'</b></p><p>'+esc(desc)+'</p><div class="actions">'+actions+'</div></article>';
+    // V0.19 Connectors-style page: Available / Connected tabs, one card
+    // per AI agent, Connect opens that agent's own panel with two clearly
+    // separated options (account connect = honest coming-soon, API key =
+    // available now with step-by-step note under that same agent).
     const icons={gemini:'G',openai:'OA',claude:'C'};
-    const byoCard=id=>{
+    const isConnected=id=>!!(byo.status&&byo.status.providers[id]&&byo.status.providers[id].connected);
+    const connectPanel=id=>{
       const P=window.AjuaByoAi.PROVIDERS[id];
       const st=byo.status&&byo.status.providers[id];
-      const connected=!!(st&&st.connected);
+      const connected=isConnected(id);
       const isActive=activeAiId()===id;
-      const status=isActive?'\u2713 Connected on this device \u00b7 currently active'
-        :connected?'\u2713 Connected on this device':'Not connected';
-      return '<article class="agent"><div class="company-icon">'+esc(icons[id])+'</div><h3>Your '+esc(P.label)+'</h3><p><b>'+esc(status)+'</b></p>'
+      return '<div class="connect-panel" id="connect-panel-'+id+'" role="region" aria-label="Connect '+esc(P.connectName)+'">'
+        +'<div class="connect-option"><h4>Option 1 \u2014 Connect account</h4>'
+        +'<p>'+esc(P.accountConnect.note)+'</p>'
+        +'<button type="button" class="btn secondary" disabled aria-disabled="true">'+esc(P.accountConnect.buttonLabel)+'</button></div>'
+        +'<div class="connect-option"><h4>Option 2 \u2014 Connect with API key <span class="connect-badge">Available now</span></h4>'
+        +'<p>'+esc(P.billingNote)+'</p>'
+        +'<p><a class="btn secondary connect-official" href="'+esc(P.officialKeyUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(P.officialKeyLabel)+' \u2197</a></p>'
+        +'<p class="connect-steps-title">How to connect your '+esc(P.label)+' API key, step by step:</p>'
+        +'<ol class="connect-steps">'+P.apiKeySteps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'
         +'<form class="byo-form" data-provider="'+id+'">'
         +'<div class="field"><label for="byo-key-'+id+'">'+esc(P.label)+' API key</label><input id="byo-key-'+id+'" name="apiKey" type="password" autocomplete="off" placeholder="'+esc(connected?'Key saved on this device \u2014 paste to replace':P.keyHint)+'"></div>'
         +'<div class="field"><label for="byo-model-'+id+'">Model</label><input id="byo-model-'+id+'" name="model" type="text" value="'+esc(st?st.model:P.defaultModel)+'"></div>'
-        +'<div class="actions"><button type="submit" class="btn">'+(connected?'Save key / model':'Connect your '+esc(P.label))+'</button></div></form>'
+        +'<div class="actions"><button type="submit" class="btn">'+(connected?'Connect &amp; save':'Connect')+'</button></div></form>'
         +(connected?'<div class="actions">'
           +(isActive?'':'<button type="button" class="btn secondary" data-byo-use="'+id+'">Use this AI</button>')
           +'<button type="button" class="btn secondary" data-byo-test="'+id+'">Test connection</button>'
           +'<button type="button" class="btn danger" data-byo-remove="'+id+'">Remove key</button></div>':'')
+        +'</div></div>';
+    };
+    const byoCard=id=>{
+      const P=window.AjuaByoAi.PROVIDERS[id];
+      const connected=isConnected(id);
+      const isActive=activeAiId()===id;
+      const open=byo.openPanel===id;
+      const status=isActive?'\u2713 Connected \u00b7 currently active'
+        :connected?'\u2713 Connected on this device':'Not connected';
+      return '<article class="agent connector-card" data-connector="'+id+'" data-connected="'+connected+'">'
+        +'<div class="connector-head"><div class="company-icon">'+esc(icons[id])+'</div>'
+        +'<div><h3>'+esc(P.connectName)+'</h3><p class="connector-status"><b>'+esc(status)+'</b></p></div></div>'
+        +'<p>'+esc(P.description)+'</p>'
+        +'<div class="actions"><button type="button" class="btn'+(connected?' secondary':'')+'" data-connect-open="'+id+'" aria-expanded="'+open+'" aria-controls="connect-panel-'+id+'">'
+        +(connected?(open?'Hide connection':'Manage connection'):(open?'Hide connect options':'Connect'))+'</button></div>'
+        +(open?connectPanel(id):'')
         +'</article>';
     };
+    const ajuaCard='<article class="agent connector-card" data-connector="ajua" data-connected="true">'
+      +'<div class="connector-head"><div class="company-icon">AJ</div>'
+      +'<div><h3>AJUA AI (Gemini)</h3><p class="connector-status"><b>'+(activeAiId()?'\u2713 Connected \u00b7 available':'\u2713 Connected \u00b7 currently active')+'</b></p></div></div>'
+      +'<p>Built in, free tier (up to 20 AI requests per hour) through our secure server gateway \u2014 no key needed. Drafts your CV summary, explains job matches, and suggests searches.</p>'
+      +'<div class="actions"><button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Ask your AI / Explain a match','secondary')
+      +(activeAiId()?'<button type="button" class="btn secondary" data-byo-use="builtin">Use AJUA AI</button>':'')+'</div></article>';
+    // Meta AI has no connect-for-third-party-apps today, so it is listed
+    // honestly as coming soon only; it is not a working provider.
+    const metaCard='<article class="agent connector-card" data-connector="meta" data-connected="false">'
+      +'<div class="connector-head"><div class="company-icon">M</div>'
+      +'<div><h3>Meta AI</h3><p class="connector-status"><b>Coming soon</b></p></div></div>'
+      +'<p>Meta AI cannot be connected to third-party apps like this one yet. We will add it here if Meta opens a supported way to connect.</p>'
+      +'<div class="actions"><button type="button" class="btn secondary" disabled aria-disabled="true">Connect \u2014 coming soon</button></div></article>';
     const sessionWarning=byo.status&&!byo.status.persistent
       ?notice('This browser cannot store keys safely (IndexedDB/WebCrypto unavailable), so a connected key will work only until you close this tab. It is never saved in plaintext.')
       :'';
-    const byoSection=window.AjuaByoAi
-      ?'<div class="section-head"><h2>Connect your AI</h2></div>'
-       +notice('Your key stays on this device, encrypted. It is never sent to our servers (Supabase) and never saved in plaintext. Calls go directly from your browser to the provider, and provider billing is yours. Remove the key anytime.')
-       +sessionWarning
-       +'<div class="agentgrid">'+['gemini','openai','claude'].map(byoCard).join('')+'</div>'
-      :notice('Connecting your own AI is unavailable in this browser.');
-    return heading('AI agents','Link your own AI, or use the built-in AJUA AI, for job search help, CV drafting and match explanations.')+
+    let connectors;
+    if(window.AjuaByoAi){
+      const ids=['gemini','openai','claude'];
+      const availableCards=ids.filter(id=>!isConnected(id)).map(byoCard).join('')+metaCard;
+      const connectedCards=ajuaCard+ids.filter(isConnected).map(byoCard).join('');
+      const availableCount=ids.filter(id=>!isConnected(id)).length+1;
+      const connectedCount=1+ids.filter(isConnected).length;
+      const tab=(filter,label,count)=>'<button type="button" class="connector-tab'+(byo.filter===filter?' active':'')+'" data-connect-filter="'+filter+'" aria-pressed="'+(byo.filter===filter)+'">'+label+' ('+count+')</button>';
+      connectors='<div class="connector-tabs" role="group" aria-label="Filter AI agents">'
+        +tab('available','Available',availableCount)+tab('connected','Connected',connectedCount)+'</div>'
+        +notice('Tap Connect on an AI agent to see its options: connect account (coming soon where the provider does not allow it yet) or connect with your own API key (available now, with step-by-step instructions under that agent). Your key stays on this device, encrypted; it is never sent to our servers (Supabase) and never saved in plaintext. Calls go directly from your browser to the provider, and provider billing is yours.')
+        +sessionWarning
+        +(byo.filter==='connected'
+          ?'<div class="agentgrid connector-grid">'+connectedCards+'</div>'
+          :(availableCount>1
+            ?'<div class="agentgrid connector-grid">'+availableCards+'</div>'
+            :'<div class="empty">All connectable AI agents are connected. Open the Connected tab to manage them.</div><div class="agentgrid connector-grid">'+metaCard+'</div>'));
+    }else{
+      connectors=notice('Connecting your own AI is unavailable in this browser.')+'<div class="agentgrid connector-grid">'+ajuaCard+'</div>';
+    }
+    return heading('AI agents','Connect your AI agents here, or use the built-in AJUA AI, for job search help, CV drafting and match explanations.')+
      notice('Using: '+activeAiLabel()+'. AI uses only your saved profile facts and never invents skills or job listings; review every output before using it.')+
-     '<div class="agentgrid">'+
-     card('AJ','AJUA AI (Gemini)',activeAiId()?'Connected \u00b7 available':'\u2713 Connected \u00b7 currently active','Built in, free tier (up to 20 AI requests per hour) through our secure server gateway \u2014 no key needed. Drafts your CV summary, explains job matches, and suggests searches.',
-       '<button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Ask your AI / Explain a match','secondary')
-       +(activeAiId()?'<button type="button" class="btn secondary" data-byo-use="builtin">Use AJUA AI</button>':''))+
-     '</div>'+byoSection+
-     '<section class="panel"><h2>How to use</h2><p>1. Optionally connect your own Gemini, OpenAI or Claude key above and tap \u201cUse this AI\u201d. 2. On Find jobs, describe what you want in \u201cAsk your AI\u201d (any language) and tap a suggestion to search real listings. 3. Use \u201cAI draft from my profile\u201d here or on the profile page. 4. On any live job, tap \u201cExplain match\u201d.</p></section>';
+     connectors+
+     '<section class="panel"><h2>How to use</h2><p>1. Tap Connect on Gemini, ChatGPT / OpenAI or Claude and follow the step-by-step note under that agent, then tap \u201cUse this AI\u201d. 2. On Find jobs, describe what you want in \u201cAsk your AI\u201d (any language) and tap a suggestion to search real listings. 3. Use \u201cAI draft from my profile\u201d here or on the profile page. 4. On any live job, tap \u201cExplain match\u201d.</p></section>';
   }
   return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
    '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
@@ -537,6 +586,8 @@ function requireWork(){if(!canWork())throw new Error('Choose a local workspace.'
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
+  const filterBtn=e.target.closest('[data-connect-filter]');if(filterBtn&&filterBtn.dataset.connectFilter){byo.filter=filterBtn.dataset.connectFilter;byo.openPanel=null;render();return;}
+  const connectBtn=e.target.closest('[data-connect-open]');if(connectBtn&&connectBtn.dataset.connectOpen){const cid=connectBtn.dataset.connectOpen;byo.openPanel=byo.openPanel===cid?null:cid;render();return;}
   const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud],[data-byo-use],[data-byo-test],[data-byo-remove],[data-ask-keyword],[data-ask-location],[data-ai-summary]');
   if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','explainLive','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud','byoUse','byoTest','byoRemove','askKeyword','askLocation','aiSummary'].some(k=>cloudBtn.dataset[k])){
     try{
@@ -563,6 +614,7 @@ async function handleClick(e){
         const id=cloudBtn.dataset.byoRemove;
         if(!confirm('Remove your '+window.AjuaByoAi.PROVIDERS[id].label+' key from this device?'))return;
         byo.status=await byoClient().remove(id);
+        byo.filter='available';byo.openPanel=null;
         render();toast('Key removed from this device. Using: '+activeAiLabel()+'.');return;
       }
       if(cloudBtn.dataset.askKeyword||cloudBtn.dataset.askLocation){
@@ -712,6 +764,7 @@ async function handleSubmit(e){
         ?await byoClient().connect(provider,apiKey,model)
         :connected?await byoClient().updateModel(provider,model)
         :await byoClient().connect(provider,apiKey,model);
+      byo.filter='connected';byo.openPanel=provider;
       render();
       toast('Your '+window.AjuaByoAi.PROVIDERS[provider].label+' key is saved encrypted on this device only. Using: '+activeAiLabel()+'.');
       return;
