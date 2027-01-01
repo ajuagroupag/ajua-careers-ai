@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.16 - cloud sync for saved jobs + application tracking.
+// AJUA Careers AI V0.17 - cloud sync for saved jobs + application tracking.
 // Talks to the narrow RPCs from migration 005 via the Supabase auth client.
 // If the migration has not been applied yet, calls fail with a friendly
 // "Cloud sync updating" error so local use keeps working.
