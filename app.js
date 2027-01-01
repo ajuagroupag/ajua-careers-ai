@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.15 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.16 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,15 +43,15 @@ async function persistCloudApplications(items){
   const r=await cloudSync().saveApplications(items,cloudData.applicationsRevision);
   cloudData.applications=r.items;cloudData.applicationsRevision=r.revision;cloudData.status='done';cloudData.error='';
 }
-// V0.15 unified live job search (Remotive + Arbeitnow) for cloud users:
+// V0.16 unified live job search (Remotive + Arbeitnow) for cloud users:
 // one panel - keyword relevance + optional country/city + source chips.
-const liveJobs={query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false};
+const liveJobs={query:'',location:'',locationMode:'exact',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false};
 const cloudProfileField=(cloudKey,localKey)=>(cloudWorkspace&&cloudWorkspace.profile&&cloudWorkspace.profile[cloudKey])||state.profile[localKey]||'';
-async function searchLiveJobs(query,location){
-  liveJobs.query=query||'';liveJobs.location=location||'';liveJobs.started=true;
+async function searchLiveJobs(query,location,locationMode){
+  liveJobs.query=query||'';liveJobs.location=location||'';liveJobs.locationMode=locationMode==='include-remote'?'include-remote':'exact';liveJobs.started=true;
   liveJobs.status='loading';liveJobs.error='';liveJobs.notices=[];render();
   try{
-    const r=await window.AjuaLiveJobs.searchAll(liveJobs.query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{location:liveJobs.location});
+    const r=await window.AjuaLiveJobs.searchAll(liveJobs.query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{location:liveJobs.location,locationMode:liveJobs.locationMode});
     liveJobs.items=r.items;liveJobs.notices=r.notices;liveJobs.status='done';
   }catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
   if(page==='jobs')render();
@@ -86,7 +86,7 @@ function maybeAutoSearchLiveJobs(){
   if(!cloudWorkspace&&!state.profile.title)return;
   liveJobs.started=true;
   if(!liveJobs.query)liveJobs.query=cloudProfileField('jobTitle','title');
-  queueMicrotask(()=>{if(workspace==='cloud')searchLiveJobs(liveJobs.query,liveJobs.location);});
+  queueMicrotask(()=>{if(workspace==='cloud')searchLiveJobs(liveJobs.query,liveJobs.location,liveJobs.locationMode);});
 }
 function liveJobsSection(){
   const chips=['All','Remotive','Arbeitnow'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
@@ -97,11 +97,11 @@ function liveJobsSection(){
     const items=liveJobs.sourceFilter==='All'?liveJobs.items:liveJobs.items.filter(j=>(j.source||'Remotive')===liveJobs.sourceFilter);
     if(items.length)body='<div class="section-head"><h2>'+items.length+' live result(s)</h2></div><div class="jobs">'+items.map(liveJobCard).join('')+'</div>';
     else if(liveJobs.items.length)body='<div class="empty">No '+esc(liveJobs.sourceFilter)+' jobs in these results. Try the All filter.</div>';
-    else body='<div class="empty">No matching live jobs'+(liveJobs.query?' for \''+esc(liveJobs.query)+'\'':'')+(liveJobs.location?' in '+esc(liveJobs.location):'')+' right now. Try a broader keyword (e.g. engineer, designer, AutoCAD), clear the country/city, or check again later \u2014 new listings arrive daily.</div>';
+    else body='<div class="empty">No matching live jobs'+(liveJobs.query?' for \''+esc(liveJobs.query)+'\'':'')+(liveJobs.location?' in '+esc(liveJobs.location):'')+' right now.'+(liveJobs.location&&liveJobs.locationMode==='exact'?' Our sources (Remotive, Arbeitnow) currently have few or no listings in that location \u2014 choose \u201cInclude remote\u201d to also see remote jobs you can do from there, or clear the country/city.':' Try a broader keyword (e.g. engineer, designer, AutoCAD), clear the country/city, or check again later \u2014 new listings arrive daily.')+'</div>';
   }
   else body='<div class="empty">Search live jobs from around the world.</div>';
   const notices=liveJobs.notices&&liveJobs.notices.length?notice(liveJobs.notices.join(' ')):'';
-  return '<section class="panel"><h2>Live jobs</h2><p class="muted">Real listings, updated by the sources. Only jobs matching your keyword are shown; remote/worldwide jobs pass the country/city filter and are listed after exact location matches. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="Filter by source">'+chips+'</div><p class="muted">\u201cSkill keyword match\u201d only means a skill from your profile appears in the listing text \u2014 it is not a qualification score.</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
+  return '<section class="panel"><h2>Live jobs</h2><p class="muted">Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, \u201cExact only\u201d shows listings in that location; \u201cInclude remote\u201d also shows remote jobs. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+select('liveLocationMode','Location',[['exact','Exact only'],['include-remote','Include remote']],liveJobs.locationMode)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="Filter by source">'+chips+'</div><p class="muted">\u201cSkill keyword match\u201d only means a skill from your profile appears in the listing text \u2014 it is not a qualification score.</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
@@ -143,7 +143,7 @@ function switchWorkspace(id){
   vault=id==='guest'?null:AjuaVault.forWorkspace(id);cvFiles=[];cvPrimary=null;
   if($('#modal').open)$('#modal').close();
   Object.assign(filters,{query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true});
-  Object.assign(liveJobs,{query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
+  Object.assign(liveJobs,{query:'',location:'',locationMode:'exact',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
@@ -179,7 +179,7 @@ function dashboard(){
   const cloud=workspace==='cloud';
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
    '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>'+(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.')+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
-   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI configurations',state.agents.length,cloud?'AI draft in Resume & profile':'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
+   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?'Gemini':'0',cloud?'Connected \u00b7 AI agents page':'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
    (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live remote jobs via Remotive</div><div class="checkrow">✓ Saved jobs & applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
@@ -252,6 +252,17 @@ function storagePage(){
   return heading('Storage & privacy','Persistent localhost SQLite and browser device vault.')+notice('Demo only. Local SQLite is NOT Supabase or real cloud. Migration copies are stored in this browser.')+'<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>'+demoPanel(true);
 }
 function agentsPage(){
+  if(workspace==='cloud'){
+    const card=(icon,name,status,desc,actions)=>'<article class="agent"><div class="company-icon">'+esc(icon)+'</div><h3>'+esc(name)+'</h3><p><b>'+esc(status)+'</b></p><p>'+esc(desc)+'</p><div class="actions">'+actions+'</div></article>';
+    return heading('AI agents','Your connected AI for CV drafting and job-match explanations.')+
+     notice('AJUA AI runs on Gemini through our secure server gateway \u2014 your API key never reaches the browser. Free tier: up to 20 AI requests per hour. AI uses only your saved profile facts and never invents skills; review every output before using it.')+
+     '<div class="agentgrid">'+
+     card('AJ','AJUA AI (Gemini)','\u2713 Connected','Drafts your CV summary from your profile facts, and explains how a live job relates to those facts \u2014 including requirements with no supporting fact. No match percentage, no invented skills.',
+       '<button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Explain a job match','secondary'))+
+     card('OA','OpenAI','Not connected \u2014 coming later','OpenAI is not connected yet. Nothing is sent to OpenAI from your account.','<button type="button" class="btn secondary" disabled>Not connected</button>')+
+     card('C','Claude','Not connected \u2014 coming later','Claude is not connected yet. Nothing is sent to Anthropic from your account.','<button type="button" class="btn secondary" disabled>Not connected</button>')+
+     '</div><section class="panel"><h2>How to use</h2><p>1. Keep your profile facts up to date in Resume &amp; profile. 2. Use \u201cAI draft from my profile\u201d here or on the profile page. 3. On any live job, tap \u201cExplain match\u201d to see which of your facts relate to that job.</p></section>';
+  }
   return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
    '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
 }
@@ -436,8 +447,8 @@ function requireWork(){if(!canWork())throw new Error('Choose a local workspace.'
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
-  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud]');
-  if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud'].some(k=>cloudBtn.dataset[k])){
+  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud]');
+  if(cloudBtn&&['revokeDevice','cloudSignout','syncPrimary','aiDraft','explainLive','saveLive','removeSavedLive','trackLive','trackSaved','addCloudApp','editCloudApp','deleteCloudApp','exportCloud'].some(k=>cloudBtn.dataset[k])){
     try{
       const client=window.AjuaSupabaseAuth.createClient();
       if(cloudBtn.dataset.cloudSignout){await client.signOut();cloudWorkspace=null;switchWorkspace('guest');toast('Signed out.');return;}
@@ -445,6 +456,16 @@ async function handleClick(e){
       if(cloudBtn.dataset.aiDraft){
         const result=await window.AjuaAiClient.createAiClient().cvDraft({profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
         modal('<h2>AI draft</h2><p>Review before using. Built only from your supplied facts.</p><div class="panel">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
+      }
+      if(cloudBtn.dataset.explainLive){
+        const j=liveJobs.items.find(x=>x.id===cloudBtn.dataset.explainLive)||cloudData.saved.find(x=>x.id===cloudBtn.dataset.explainLive);
+        if(!j)throw new Error('Listing no longer loaded. Search again.');
+        toast('Asking AJUA AI to explain this match\u2026');
+        const result=await window.AjuaAiClient.createAiClient().matchExplain({
+          profile:cloudWorkspace?cloudWorkspace.profile:state.profile,
+          resumeText:selectedText(),
+          job:{title:j.title,company:j.company,location:j.location,type:j.type,category:j.category,tags:j.tags||[],description:(j.searchText||j.description||'').slice(0,4000),source:j.source||''}});
+        modal('<h2>Match explanation</h2><p><b>'+esc(j.title)+'</b> \u00b7 '+esc(j.company)+' \u00b7 '+esc(j.location)+'</p><p>Based only on your supplied facts. Keyword overlap is not proof of qualification.</p><div class="panel" style="white-space:pre-wrap">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
       }
       if(cloudBtn.dataset.saveLive){
         const j=liveJobs.items.find(x=>x.id===cloudBtn.dataset.saveLive);if(!j)throw new Error('Listing no longer loaded. Search again.');
@@ -559,7 +580,7 @@ async function handleSubmit(e){
   e.preventDefault();const f=e.target,id=f.getAttribute('id'),v=Object.fromEntries(new FormData(f));
   const owner=workspace;
   try{
-    if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'');return;}
+    if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'',v.liveLocationMode||'exact');return;}
     if(id==='cloudappform'){
       const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,source:v.source||'',updatedAt:new Date().toISOString()};
       const rest=cloudData.applications.filter(x=>x.id!==item.id);

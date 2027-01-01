@@ -1,4 +1,4 @@
-// AJUA Careers AI V0.15 - Unified live jobs: Remotive + Arbeitnow.
+// AJUA Careers AI V0.16 - Unified live jobs: Remotive + Arbeitnow.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
 // Keyword relevance is enforced client-side: sources sometimes return
@@ -150,29 +150,62 @@
   }
 
 
-  // --- Location filter (V0.15) ---
-  // Rank 2: the job location text matches the requested country/city.
-  // Rank 1: remote/worldwide job - passes any location filter, but ranks
-  // after exact location matches. Rank 0: does not match, filtered out.
-  // No location requested: everything passes with neutral rank 1.
-  function locationRank(job, place) {
-    var wanted = tokens(place);
-    if (!wanted.length) return 1;
+  // --- Location filter (V0.16) ---
+  // Mode "exact" (default when a place is given): only jobs whose location
+  // text matches the requested country/city (with synonyms) pass.
+  // Mode "include-remote": exact matches rank first, remote/worldwide jobs
+  // also pass but rank after. No place requested: everything passes.
+  var LOCATION_SYNONYMS = {
+    dubai: ["dubai", "uae", "united arab emirates", "emirates"],
+    uae: ["uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "emirates"],
+    emirates: ["emirates", "uae", "united arab emirates", "dubai"],
+    india: ["india", "bangalore", "bengaluru", "chennai", "mumbai", "delhi", "hyderabad", "pune"],
+    srilanka: ["sri lanka", "colombo"],
+    lanka: ["sri lanka", "colombo"],
+    qatar: ["qatar", "doha"],
+    doha: ["doha", "qatar"],
+    saudi: ["saudi", "riyadh", "jeddah", "ksa"],
+    riyadh: ["riyadh", "saudi"],
+    germany: ["germany", "berlin", "munich", "hamburg", "deutschland"],
+    berlin: ["berlin", "germany"],
+    usa: ["usa", "united states", "america"],
+    america: ["america", "usa", "united states"],
+    uk: ["uk", "united kingdom", "london", "england"],
+    london: ["london", "uk", "united kingdom"],
+    singapore: ["singapore"],
+    malaysia: ["malaysia", "kuala lumpur"],
+  };
+  function placeTerms(place) {
+    var raw = String(place || "").toLowerCase().trim();
+    if (!raw) return [];
+    var terms = [raw];
+    raw.split(/[^a-z]+/).forEach(function (word) {
+      if (word.length > 2) terms.push(word);
+      (LOCATION_SYNONYMS[word] || []).forEach(function (syn) { terms.push(syn); });
+    });
+    (LOCATION_SYNONYMS[raw.replace(/[^a-z]/g, "")] || []).forEach(function (syn) { terms.push(syn); });
+    return terms.filter(function (t, i) { return t && terms.indexOf(t) === i; });
+  }
+  function locationRank(job, place, mode) {
+    var terms = placeTerms(place);
+    if (!terms.length) return 1;
     var loc = String(job.location || "").toLowerCase();
-    var exact = wanted.some(function (t) { return tokenHit(t, loc); });
+    var exact = terms.some(function (t) { return loc.indexOf(t) >= 0; });
     if (exact) return 2;
-    if (job.remote || /\b(remote|worldwide|anywhere)\b/.test(loc)) return 1;
+    if (mode === "include-remote" &&
+        (job.remote || /\b(remote|worldwide|anywhere)\b/.test(loc))) return 1;
     return 0;
   }
-  function filterByLocation(jobs, place) {
+  function filterByLocation(jobs, place, mode) {
+    var effective = mode === "include-remote" ? "include-remote" : "exact";
     return (jobs || [])
-      .map(function (j, i) { return { job: j, rank: locationRank(j, place), i: i }; })
+      .map(function (j, i) { return { job: j, rank: locationRank(j, place, effective), i: i }; })
       .filter(function (x) { return x.rank > 0; })
       .sort(function (a, b) { return b.rank - a.rank || a.i - b.i; })
       .map(function (x) { return x.job; });
   }
 
-  // --- Profile skill keyword match (V0.15) ---
+  // --- Profile skill keyword match (V0.16) ---
   // Honest keyword overlap only - never a qualification score.
   function parseSkills(skills) {
     var list = Array.isArray(skills) ? skills : String(skills || "").split(/[,;\n/]+/);
@@ -218,7 +251,7 @@
       if (!jobs.length) {
         throw new Error("Live job sources are unavailable right now. Try again shortly.");
       }
-      return { items: filterByLocation(mergeJobs(jobs, keyword), options.location), notices: notices };
+      return { items: filterByLocation(mergeJobs(jobs, keyword), options.location, options.locationMode), notices: notices };
     });
   }
 
@@ -231,6 +264,7 @@
     relevance: relevance,
     filterRelevant: filterRelevant,
     mergeJobs: mergeJobs,
+    placeTerms: placeTerms,
     locationRank: locationRank,
     filterByLocation: filterByLocation,
     parseSkills: parseSkills,
