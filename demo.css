@@ -59,7 +59,7 @@
   .connect-panel .actions{flex-direction:column;align-items:stretch}
 }
 
-/* V0.20 Companies hiring now: live company cards from listings. */
+/* V0.21 guided company directory + V0.20 hiring now: live company cards from listings. */
 #livecompanysearch{align-items:end}
 #livecompanysearch .field{flex:1;min-width:min(340px,100%);margin:0}
 .live-company-grid{align-items:start}
@@ -71,4 +71,39 @@
 @media(max-width:720px){
   .live-company-card .actions{flex-direction:column;align-items:stretch}
   .live-company-card .actions .btn{width:100%}
+}
+
+/* V0.21 guided company search: type -> country/Worldwide -> Search. */
+.guided-company-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:14px 0 18px}
+.guided-step{border:1px solid var(--line,#e2e7ee);border-radius:12px;padding:16px;background:#f8fafc;min-width:0}
+.guided-step h3{margin:0 0 12px;font-size:15px}
+.guided-step .field{margin-bottom:12px}
+.guided-step .field input,.guided-step .field select{width:100%}
+.guided-step .btn{width:100%;min-height:48px}
+.directory-company-card .company-contact{margin:8px 0 0;font-size:14px;overflow-wrap:anywhere}
+.directory-company-card .company-contact a{color:var(--blue,#2854cd);font-weight:600}
+@media(max-width:1100px){.guided-company-form{grid-template-columns:minmax(0,1fr)}}
+
+/* V0.21 professional polish for the guided company search: clear step
+   hierarchy, consistent spacing/buttons/cards, existing design tokens. */
+.guided-company-form{align-items:stretch}
+.guided-step{display:flex;flex-direction:column;background:#fff;border-top:4px solid var(--blue,#2854cd);box-shadow:0 1px 3px #12233d14}
+.guided-step h3{letter-spacing:-.2px;color:var(--ink,#19283c)}
+.guided-step .field label{font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--ink,#19283c)}
+.guided-step .field input,.guided-step .field select{min-height:48px;border-radius:10px;background:#fff}
+.guided-step .field input:focus,.guided-step .field select:focus{border-color:var(--blue,#2854cd);box-shadow:0 0 0 3px #2854cd26;outline:none}
+.guided-step .field input:disabled{background:#eef2f7;color:var(--muted,#68758a)}
+.guided-step .checkrow{border-top:0;padding:6px 0;font-weight:600}
+.guided-step .btn{margin-top:auto;font-size:16px;border-radius:10px}
+.guided-step p.muted{line-height:1.6}
+.directory-company-card{box-shadow:0 1px 3px #12233d14}
+.directory-company-card h3{letter-spacing:-.2px}
+.directory-company-card .company-contact{padding:7px 10px;border-left:3px solid #dbe5f5;background:#f8fafc;border-radius:0 8px 8px 0}
+.directory-company-card .company-contact strong{color:var(--ink,#19283c)}
+.directory-company-card .actions{margin-top:14px}
+.directory-company-card .actions .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:720px){
+  .guided-step{padding:14px}
+  .directory-company-card .actions{flex-direction:column;align-items:stretch}
+  .directory-company-card .actions .btn{width:100%}
 }

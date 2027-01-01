@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.20 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
+/* AJUA Careers AI V0.21 — private beta. Cloud workspace for signed-in users; guest/demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -95,7 +95,7 @@ async function searchLiveJobs(query,location){
 // employer. Only companies named by a real listing are shown; contacts
 // are never invented. seq guards against stale async responses.
 const liveCompanies={query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false,seq:0};
-async function searchLiveCompanies(rawQuery){
+async function searchLiveCompanies(rawQuery,location){
   const L=window.AjuaLiveJobs;
   const query=L?L.cleanCompanyQuery(rawQuery):String(rawQuery||'').trim();
   liveCompanies.started=true;
@@ -110,7 +110,7 @@ async function searchLiveCompanies(rawQuery){
   liveCompanies.query=query;liveCompanies.status='loading';liveCompanies.error='';liveCompanies.notices=[];
   if(page==='companies')render();
   try{
-    const r=await L.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{});
+    const r=await L.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{location:location||''});
     if(seq!==liveCompanies.seq)return; // a newer search superseded this one
     liveCompanies.listings=r.items.length;
     liveCompanies.companies=L.aggregateCompanies(r.items);
@@ -122,14 +122,54 @@ async function searchLiveCompanies(rawQuery){
   }
   if(page==='companies')render();
 }
-function maybeAutoSearchLiveCompanies(){
-  // First open in cloud: search from the profile job title, else a
-  // sensible default, so the page shows real companies, not examples.
-  if(liveCompanies.started||liveCompanies.status!=='idle')return;
-  if(!cloudWorkspace&&!state.profile.title)return; // wait for profile load
-  liveCompanies.started=true;
-  const initial=cloudProfileField('jobTitle','title')||'engineering';
-  queueMicrotask(()=>{if(workspace==='cloud')searchLiveCompanies(initial);});
+// V0.21 guided company directory (OpenStreetMap via Overpass): the owner
+// flow is 1) company type (construction-related first) 2) country name or
+// Worldwide 3) Search. No auto-search on page open; one guided form also
+// drives the hiring-now section below with the category keyword.
+const dirSearch={category:'mep',country:'United Arab Emirates',worldwide:false,keyword:'',
+  status:'idle',companies:[],total:0,error:'',label:'',seq:0};
+async function searchDirectoryCompanies(){
+  const D=window.AjuaCompanies||globalThis.AjuaCompanies;
+  if(!D){dirSearch.status='error';dirSearch.error='Company directory is unavailable in this browser.';render();return;}
+  const cat=D.categoryById(dirSearch.category);
+  const seq=++dirSearch.seq;
+  dirSearch.status='loading';dirSearch.error='';dirSearch.companies=[];dirSearch.total=0;
+  dirSearch.label=cat.label+' \u00b7 '+(dirSearch.worldwide?'Worldwide':dirSearch.country);
+  if(page==='companies')render();
+  // Hiring-now section runs from the same form: category keyword (or the
+  // typed keyword) + country as location filter where feasible.
+  const hiringKeyword=(dirSearch.keyword||cat.keyword||'').trim();
+  if(hiringKeyword)searchLiveCompanies(hiringKeyword,dirSearch.worldwide?'':dirSearch.country);
+  try{
+    const r=await D.searchCompanies({categoryId:dirSearch.category,country:dirSearch.country,
+      worldwide:dirSearch.worldwide,keyword:dirSearch.keyword});
+    if(seq!==dirSearch.seq)return;
+    dirSearch.companies=r.companies;dirSearch.total=r.total;dirSearch.status='done';
+  }catch(e){
+    if(seq!==dirSearch.seq)return;
+    dirSearch.status='error';dirSearch.error=e.message||'Company search failed.';
+  }
+  if(page==='companies')render();
+}
+function directoryCompanyCard(c,index){
+  const initials=c.name.split(' ').map(x=>x[0]||'').join('').slice(0,2);
+  const place=[c.city,c.country].filter(Boolean).join(', ');
+  const mailRow=(label,email)=>'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>';
+  let contacts='';
+  c.hrEmails.forEach(e=>{contacts+=mailRow('HR / recruitment email',e);});
+  c.companyEmails.forEach(e=>{contacts+=mailRow('Company email',e);});
+  if(!c.hrEmails.length&&!c.companyEmails.length){
+    contacts+='<p class="company-contact muted">'+(c.website?'No email published \u2014 website only.':'No email or website published.')+'</p>';
+  }
+  if(c.website)contacts+='<p class="company-contact"><strong>Website:</strong> <a href="'+esc(c.website)+'" target="_blank" rel="noopener noreferrer">'+esc(c.website.replace(/^https?:\/\//,''))+'</a></p>';
+  if(c.phone)contacts+='<p class="company-contact"><strong>Phone:</strong> <a href="tel:'+esc(c.phone.replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
+  if(c.address)contacts+='<p class="company-contact muted">'+esc(c.address)+'</p>';
+  const already=state.companies.some(x=>C.companyKey(x)===C.companyKey({name:c.name,location:place||c.country}));
+  return '<article class="panel compact-panel live-company-card directory-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+esc(c.category)+(place?' \u00b7 '+esc(place):'')+'</p></div></div>'
+    +contacts
+    +'<div class="actions"><button type="button" class="btn" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+(already?'Saved':'Save company')+'</button>'
+    +(c.mapUrl?'<a class="btn secondary" href="'+esc(c.mapUrl)+'" target="_blank" rel="noopener noreferrer">View on map</a>':'')
+    +'</div></article>';
 }
 function liveCompanyCard(c){
   const initials=c.name.split(' ').map(x=>x[0]||'').join('').slice(0,2);
@@ -257,6 +297,7 @@ function switchWorkspace(id){
   Object.assign(liveJobs,{query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
   Object.assign(askAi,{text:'',status:'idle',suggestions:null,error:''});
   Object.assign(liveCompanies,{query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false});liveCompanies.seq++;
+  Object.assign(dirSearch,{status:'idle',companies:[],total:0,error:'',label:''});dirSearch.seq++;
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
@@ -328,24 +369,61 @@ function savedCompaniesSection(cloud){
     +'<div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export manual CSV','id="export-companies"','secondary')+'</div>'
     +'<div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">'+esc(empty)+'</div>')+'</div></section>';
 }
+function guidedCompanyForm(){
+  const D=window.AjuaCompanies||globalThis.AjuaCompanies;
+  if(!D)return notice('Company directory is unavailable in this browser.');
+  const groups={};
+  D.CATEGORIES.forEach(c=>{(groups[c.group]=groups[c.group]||[]).push(c);});
+  const options=Object.keys(groups).map(g=>'<optgroup label="'+esc(g)+'">'
+    +groups[g].map(c=>opt(c.id,c.label,dirSearch.category)).join('')+'</optgroup>').join('');
+  const countries=D.COUNTRIES.map(c=>'<option value="'+esc(c[0])+'"></option>').join('');
+  return '<form id="guidedcompanysearch" class="guided-company-form">'
+    +'<div class="guided-step"><h3>Step 1 \u2014 What type of company?</h3>'
+    +'<div class="field"><label for="f-dirCategory">Company type (construction-related first)</label>'
+    +'<select id="f-dirCategory" name="dirCategory">'+options+'</select></div>'
+    +field('dirKeyword','Keyword (required for Other; optional to narrow, e.g. steel)',dirSearch.keyword)
+    +'</div>'
+    +'<div class="guided-step"><h3>Step 2 \u2014 Which country?</h3>'
+    +'<div class="field"><label for="f-dirCountry">Country name</label>'
+    +'<input id="f-dirCountry" name="dirCountry" type="text" list="dir-countries" value="'+esc(dirSearch.country)+'" autocomplete="off" '+(dirSearch.worldwide?'disabled':'')+'></div>'
+    +'<datalist id="dir-countries">'+countries+'</datalist>'
+    +'<label class="checkrow"><input name="dirWorldwide" type="checkbox" '+(dirSearch.worldwide?'checked':'')+'> Worldwide (all countries)</label>'
+    +'</div>'
+    +'<div class="guided-step"><h3>Step 3 \u2014 Search</h3>'
+    +'<p class="muted">Results show every published way to reach each company: HR / recruitment email first, then company email; where no email is published, website only \u2014 plus phone, address and map when available. We never invent emails.</p>'
+    +submit('Search companies')+'</div></form>';
+}
 function companiesPage(){
   if(workspace!=='cloud'){
     return heading('Companies','Local company directory and contact evidence.')+savedCompaniesSection(false);
   }
-  maybeAutoSearchLiveCompanies();
+  const ds=dirSearch;
+  let dirBody='';
+  if(ds.status==='idle')dirBody='<div class="empty">Choose a company type and country above, then press Search companies. Example: MEP + United Arab Emirates.</div>';
+  else if(ds.status==='loading')dirBody='<div class="empty">Searching '+esc(ds.label)+'\u2026 this can take a few seconds.</div>';
+  else if(ds.status==='error')dirBody='<div class="empty">'+esc(ds.error)+'</div>';
+  else if(ds.companies.length){
+    const withEmail=ds.companies.filter(c=>c.hrEmails.length||c.companyEmails.length).length;
+    dirBody='<div class="section-head"><h2>'+ds.total+' companies found</h2><span class="muted">'+esc(ds.label)
+      +(ds.total>ds.companies.length?' \u00b7 showing first '+ds.companies.length+', contact-rich first':'')
+      +' \u00b7 '+withEmail+' of shown publish an email</span></div>'
+      +'<div class="company-grid live-company-grid">'+ds.companies.map(directoryCompanyCard).join('')+'</div>';
+  }
+  else dirBody='<div class="empty">No '+esc(ds.label)+' companies found in OpenStreetMap. Coverage varies by country and type \u2014 try Construction (general), a different country, or Worldwide.</div>';
   const lc=liveCompanies;
-  let body='';
-  if(lc.status==='loading'||lc.status==='idle')body='<div class="empty">Loading companies hiring now…</div>';
-  else if(lc.status==='error')body='<div class="empty">'+esc(lc.error)+'</div>';
-  else if(lc.companies.length)body='<div class="section-head"><h2>'+lc.companies.length+' companies hiring now</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
-  else body='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d found in live listings right now. Our sources (Remotive, Arbeitnow) are remote- and Europe-heavy, so Gulf / MEP companies may be few. Try a broader search:</div>'
-    +'<div class="actions">'+['engineering','mechanical','draftsman'].map(k=>'<button type="button" class="btn secondary" data-company-suggest="'+k+'">Search '+k+'</button>').join('')+'</div>';
+  let hireBody='';
+  if(lc.status==='loading')hireBody='<div class="empty">Checking live listings\u2026</div>';
+  else if(lc.status==='error')hireBody='<div class="empty">'+esc(lc.error)+'</div>';
+  else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+lc.companies.length+' companies hiring now</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
+  else if(lc.status==='done')hireBody='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d in live listings right now. Remotive and Arbeitnow are remote- and Europe-heavy, so Gulf / MEP hiring may be few.</div>';
+  else hireBody='<div class="empty">Press Search above and hiring companies for that type will also appear here.</div>';
   const notices=lc.notices&&lc.notices.length?notice(lc.notices.join(' ')):'';
-  return heading('Companies','Real companies hiring now, from live job listings.')
+  return heading('Companies','Find real companies by type and country, with every published way to reach them.')
+    +'<section class="panel"><h2>Find companies</h2>'+guidedCompanyForm()+dirBody
+    +'<p class="muted">Company data \u00a9 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL), via the Overpass API. Only published contacts are shown.</p></section>'
     +'<section class="panel"><h2>Companies hiring now (from live listings)</h2>'
-    +'<p class="muted">Search a company name, industry or city. Companies appear only because a live listing names them — we never invent companies, contacts or careers pages. Coverage note: Remotive and Arbeitnow are remote- and Europe-heavy, so Gulf / MEP companies may be few.</p>'
-    +'<form id="livecompanysearch" class="toolbar">'+field('liveCompanyQuery','Company / industry / location (e.g. mep, engineering, AutoCAD, Dubai)',lc.query)+submit('Search companies')+'</form>'
-    +notices+body
+    +'<p class="muted">Same search, second source: companies named by live Remotive / Arbeitnow listings for the chosen type'+(ds.worldwide?'':' and country')+'.</p>'
+    +notices+hireBody
     +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>'
     +savedCompaniesSection(true);
 }
@@ -671,6 +749,20 @@ async function handleClick(e){
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
   const filterBtn=e.target.closest('[data-connect-filter]');if(filterBtn&&filterBtn.dataset.connectFilter){byo.filter=filterBtn.dataset.connectFilter;byo.openPanel=null;render();return;}
   const connectBtn=e.target.closest('[data-connect-open]');if(connectBtn&&connectBtn.dataset.connectOpen){const cid=connectBtn.dataset.connectOpen;byo.openPanel=byo.openPanel===cid?null:cid;render();return;}
+  const saveDirBtn=e.target.closest('[data-save-directory]');
+  if(saveDirBtn&&saveDirBtn.dataset.saveDirectory!==undefined){
+    const c=dirSearch.companies[Number(saveDirBtn.dataset.saveDirectory)];
+    if(c){
+      const place=[c.city,c.country].filter(Boolean).join(', ')||c.country||'Worldwide';
+      const record=C.verifyCompany({id:uid(),name:c.name,location:place,industry:c.category,
+        website:c.website||'',hrEmail:c.hrEmails[0]||'',careerEmail:'',careersUrl:'',
+        mainEmail:c.companyEmails[0]||'',source:c.mapUrl||'',sample:false});
+      if(state.companies.some(x=>C.companyKey(x)===C.companyKey(record))){toast('Already in your saved companies.');return;}
+      mutate(n=>{n.companies.push(record);log(n,'Directory company saved');});
+      render();toast('Saved '+c.name+' to your saved companies.');
+    }
+    return;
+  }
   const companyBtn=e.target.closest('[data-company-jobs],[data-company-suggest]');
   if(companyBtn&&companyBtn.dataset.companySuggest){await searchLiveCompanies(companyBtn.dataset.companySuggest);return;}
   if(companyBtn&&companyBtn.dataset.companyJobs){
@@ -878,6 +970,13 @@ async function handleSubmit(e){
       return;
     }
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'');return;}
+    if(id==='guidedcompanysearch'){
+      dirSearch.category=v.dirCategory||'mep';
+      dirSearch.keyword=(v.dirKeyword||'').trim();
+      dirSearch.worldwide=v.dirWorldwide==='on';
+      dirSearch.country=(v.dirCountry||'').trim()||'United Arab Emirates';
+      await searchDirectoryCompanies();return;
+    }
     if(id==='livecompanysearch'){await searchLiveCompanies(v.liveCompanyQuery||'');return;}
     if(id==='cloudappform'){
       const item={id:v.recordId||('app-'+uid()),title:v.title,company:v.company,url:v.url,status:v.status,date:v.date,notes:v.notes,source:v.source||'',updatedAt:new Date().toISOString()};
