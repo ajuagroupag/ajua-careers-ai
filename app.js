@@ -1,4 +1,4 @@
-/* AJUA Careers AI V0.6.1 — separate unpublished loopback demo based on V0.3 frontend. */
+/* AJUA Careers AI V0.12 — separate unpublished loopback demo based on V0.3 frontend. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,6 +21,25 @@ const filters={query:'',region:'',category:'',type:'',workMode:'',sort:'newest',
 const canWork=()=>['demo-a','demo-b','cloud'].includes(workspace);
 const cloudSession=()=>{try{return window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient().currentSession():null;}catch(e){return null;}};
 let cloudWorkspace=null;
+// V0.12 live jobs (Remotive) state for signed-in cloud users.
+const liveJobs={query:'',status:'idle',items:[],error:''};
+async function searchLiveJobs(query){
+  liveJobs.query=query;liveJobs.status='loading';liveJobs.error='';render();
+  try{liveJobs.items=await window.AjuaRemotiveJobs.fetchJobs(query);liveJobs.status='done';}
+  catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
+  if(page==='jobs')render();
+}
+function liveJobCard(j){
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+tag('Remote')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag('Live listing')+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">Apply on Remotive</a></div></article>';
+}
+function liveJobsSection(){
+  let body='';
+  if(liveJobs.status==='loading')body='<div class="empty">Loading live remote jobs…</div>';
+  else if(liveJobs.status==='error')body='<div class="empty">'+esc(liveJobs.error)+'</div>';
+  else if(liveJobs.status==='done')body=liveJobs.items.length?'<div class="jobs">'+liveJobs.items.map(liveJobCard).join('')+'</div>':'<div class="empty">No live remote jobs matched. Try a different keyword.</div>';
+  else body='<div class="empty">Search live remote jobs from around the world.</div>';
+  return '<section class="panel"><h2>Live remote jobs</h2><p class="muted">Real listings, updated by the source. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+submit('Search live jobs')+'</form>'+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a></p></section>';
+}
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
       render();}catch(e){cloudWorkspace=null;}}
@@ -100,8 +119,9 @@ function dashboard(){
 }
 function jobsPage(){
   const saved=page==='saved';const list=C.filterJobs(all().filter(j=>(!saved||state.saved.includes(j.id))&&!state.hidden.includes(j.id)),filters);
-  return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
-    notice('Fictional job records are not vacancies. Manual records have no independent verification. No live search or AI provider is connected.')+
+  const live=workspace==='cloud'&&!saved;
+  return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':live?'Live remote listings plus your local records.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
+    (live?liveJobsSection():notice('Fictional job records are not vacancies. Manual records have no independent verification. Sign in with a cloud account for live job listings.'))+
     '<form id="filterform" class="panel compact-panel"><div class="formgrid">'+field('query','Keyword',filters.query)+field('region','Country / city',filters.region)+select('category','Industry',[['','All industries'],'MEP','Civil','Fit-out','Consulting','Other'],filters.category)+select('type','Employment type',[['','All types'],'Full-time','Part-time','Contract'],filters.type)+select('workMode','Work mode',[['','All modes'],'On-site','Hybrid','Remote'],filters.workMode)+select('sort','Sort',[['newest','Newest first'],['title','Title A–Z']],filters.sort)+'</div>'+ (canWork()?select('cv','Resume for local keyword matching',[['','Primary / profile skills'],...cvFiles.filter(f=>f.reviewedText).map(f=>[f.id,f.name])],state.selectedCv)+'<p class="muted">'+esc(matchingSource())+'</p>':'')+'<label class="checkrow"><input name="activeOnly" type="checkbox" '+(filters.activeOnly?'checked':'')+'> Hide expired records</label>'+submit('Search')+'</form><div class="section-head"><h2>'+list.length+' result(s)</h2>'+(canWork()&&state.hidden.length?button('Restore hidden jobs','id="restore-hidden"','secondary'):'')+'</div><div class="jobs">'+(list.map(jobCard).join('')||'<div class="empty">No matching jobs.</div>')+'</div>';
 }
 function companyCard(c){
@@ -121,7 +141,7 @@ function applicationsPage(){
 }
 function profilePage(){
   const p=state.profile;
-  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>Use fictional details only. This is not a secure account.</p><div class="formgrid">'+field('name','Full name',p.name)+field('email','Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button></div></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>Use fictional details only. This is not a secure account.</p><div class="formgrid">'+field('name','Full name',p.name)+field('email','Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button></div><p class="muted">AI drafting uses only your saved profile facts and never invents skills. It switches on once the AI gateway is deployed.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice('Vault itself is not encrypted. Optional exported backups are encrypted. Not verified identity. Do not use sensitive real CVs. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
 }
 function backupActions(kind){
   return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
@@ -343,12 +363,16 @@ function download(name,data,type){const url=URL.createObjectURL(data instanceof 
 function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
-  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary]');
-  if(cloudBtn&&(cloudBtn.dataset.revokeDevice||cloudBtn.dataset.cloudSignout||cloudBtn.dataset.syncPrimary)){
+  const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft]');
+  if(cloudBtn&&(cloudBtn.dataset.revokeDevice||cloudBtn.dataset.cloudSignout||cloudBtn.dataset.syncPrimary||cloudBtn.dataset.aiDraft)){
     try{
       const client=window.AjuaSupabaseAuth.createClient();
       if(cloudBtn.dataset.cloudSignout){await client.signOut();cloudWorkspace=null;switchWorkspace('guest');toast('Signed out.');return;}
       if(cloudBtn.dataset.revokeDevice){await client.revokeDevice(cloudBtn.dataset.revokeDevice);await loadCloudWorkspace();render();toast('Device revoked.');return;}
+      if(cloudBtn.dataset.aiDraft){
+        const result=await window.AjuaAiClient.createAiClient().cvDraft({profile:cloudWorkspace?cloudWorkspace.profile:state.profile,resumeText:selectedText()});
+        modal('<h2>AI draft</h2><p>Review before using. Built only from your supplied facts.</p><div class="panel">'+esc(result.text||'')+'</div><div class="actions">'+close+'</div>');return;
+      }
       if(cloudBtn.dataset.syncPrimary){
         const primary=cvFiles.find(f=>f.id===cvPrimary);
         if(!primary||!primary.reviewedText)throw new Error('Choose a primary CV with reviewed text first.');
@@ -421,6 +445,7 @@ async function handleSubmit(e){
   e.preventDefault();const f=e.target,id=f.getAttribute('id'),v=Object.fromEntries(new FormData(f));
   const owner=workspace;
   try{
+    if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'');return;}
     if(id==='filterform'){
       Object.assign(filters,{query:v.query,region:v.region,category:v.category,type:v.type,workMode:v.workMode,sort:v.sort,activeOnly:v.activeOnly==='on'});
       if(canWork())mutate(n=>{if(v.cv&&!cvFiles.some(f=>f.id===v.cv&&f.reviewedText))throw new Error('Selected reviewed resume unavailable.');n.selectedCv=v.cv||'';});render();return;
