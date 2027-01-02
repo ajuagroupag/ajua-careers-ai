@@ -108,7 +108,7 @@
   .directory-company-card .actions .btn{width:100%}
 }
 
-/* V1.0/V1.1 polish layer. Loads after style.css on every page, so these rules
+/* V1.0/V1.2 polish layer. Loads after style.css on every page, so these rules
    unify typography, spacing, buttons, cards and focus states without
    renaming any class used by app.js. Sentence case, friendly, clear. */
 :root{
@@ -273,7 +273,7 @@ table th{color:var(--muted)}
   .stat,.panel,.job,.agent{box-shadow:none}
 }
 
-/* V1.1 language picker + RTL (Urdu) support */
+/* V1.2 language picker + RTL (Urdu) support */
 .language-picker{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--muted,#68758a)}
 .language-picker select{min-height:40px;border:1px solid #cfd8e4;background:#fff;color:var(--ink,#19283c);border-radius:8px;padding:7px 9px;font:inherit;font-weight:600;max-width:150px}
 .head-right .language-picker{flex:0 1 auto}
@@ -298,3 +298,9 @@ table th{color:var(--muted)}
   header{gap:8px}
   .breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+/* V1.2 scam warning + curated Gulf directory */
+.scam-tag{cursor:pointer;border:1px solid #e5c07b;background:#fff7e0;color:#7a5200;font:inherit}
+.scam-tag.scam-high{background:#fdecec;border-color:#e5a3a3;color:#8c1d1d}
+.safety-banner{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.safety-list{line-height:1.7;padding-inline-start:22px}
+.curated-card h3{margin-bottom:6px}

@@ -1,4 +1,6 @@
-// AJUA Careers AI V1.1 - Unified live jobs: Remotive + Arbeitnow.
+// AJUA Careers AI V1.2 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// V1.2 adds Jobicy (keyless, CORS "*", attribution + original URL kept)
+// and a scam-warning-signs detector (never a definitive "scam" label).
 // V0.20 adds Companies-hiring-now aggregation over the same listings.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
@@ -89,6 +91,117 @@
         if (!res.ok) throw new Error("Arbeitnow job search failed (" + res.status + ").");
         return res.json();
       }).then(mapArbeitnowResponse);
+  }
+
+
+  // --- Jobicy mapping (V1.2; public API, no key, CORS "*") ---
+  var JOBICY_URL = "https://jobicy.com/api/v2/remote-jobs";
+  function mapJobicyJob(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var title = typeof raw.jobTitle === "string" ? raw.jobTitle.trim() : "";
+    var url = safeUrl(raw.url);
+    if (!title || !url) return null;
+    var industries = Array.isArray(raw.jobIndustry) ? raw.jobIndustry.filter(Boolean) : [];
+    var types = Array.isArray(raw.jobType) ? raw.jobType.filter(Boolean) : [];
+    var description = stripHtml(raw.jobDescription || raw.jobExcerpt || "");
+    var salary = "";
+    if (raw.annualSalaryMin || raw.annualSalaryMax) {
+      salary = (raw.salaryCurrency || "") + " " +
+        [raw.annualSalaryMin, raw.annualSalaryMax].filter(Boolean).join("–") + " / year";
+      salary = salary.trim();
+    }
+    var posted = "";
+    if (raw.pubDate) {
+      var d = new Date(raw.pubDate);
+      if (!Number.isNaN(d.getTime())) posted = d.toISOString().slice(0, 10);
+    }
+    return {
+      id: "jobicy-" + String(raw.id || url),
+      title: title,
+      company: typeof raw.companyName === "string" && raw.companyName.trim()
+        ? raw.companyName.trim() : "Company not named",
+      location: typeof raw.jobGeo === "string" && raw.jobGeo.trim()
+        ? raw.jobGeo.trim() : "Remote",
+      type: types.length ? types.join(", ") : "Remote",
+      category: industries.length ? industries[0] : "",
+      tags: industries,
+      salary: salary,
+      posted: posted,
+      url: url,
+      description: excerpt(stripHtml(raw.jobExcerpt || description)),
+      searchText: description,
+      remote: true,
+      source: "Jobicy",
+      live: true,
+    };
+  }
+  function mapJobicyResponse(data) {
+    var jobs = data && Array.isArray(data.jobs) ? data.jobs : [];
+    return jobs.map(mapJobicyJob).filter(Boolean);
+  }
+  function fetchJobicy(keyword, options) {
+    options = options || {};
+    var fetchImpl = options.fetch || global.fetch;
+    if (typeof fetchImpl !== "function") {
+      return Promise.reject(new Error("Jobicy is not available in this browser."));
+    }
+    var tag = cleanCompanyQuery(keyword || options.location || "");
+    var url = JOBICY_URL + "?count=50" +
+      (tag.length >= 3 ? "&tag=" + encodeURIComponent(tag) : "");
+    return fetchImpl(url, { method: "GET", headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("Jobicy job search failed (" + res.status + ").");
+        return res.json();
+      }).then(mapJobicyResponse);
+  }
+
+  // --- Scam warning signs (V1.2) ---
+  // Honest detector: it flags warning SIGNS in the listing text and
+  // explains them. It never proves a listing is a scam, so the UI says
+  // "Check carefully" / "Warning signs found", never "Scam".
+  var SCAM_SIGNALS = [
+    { id: "payment", weight: 40,
+      re: /\b(pay|payment|fee|deposit|charge)s?\b[^.]{0,60}\b(before|first|upfront|advance|to (apply|start|join|get)|for (the )?(job|training|registration|processing|uniform|equipment|visa|permit|medical))\b|\b(registration|processing|training|joining|security) (fee|deposit|charge)\b|\bpay (us|now|first|rs\.?|inr|aed|usd|\$)/i,
+      reason: "Asks you to pay money (fee, deposit or charge) for the job" },
+    { id: "visa-fee", weight: 40,
+      re: /\b(visa|work permit|passport|medical test|emirates id)\b[^.]{0,50}\b(fee|cost|charge|pay|payment|deposit|aed|usd|\$|rs\.?)\b|\bpay\b[^.]{0,40}\b(visa|work permit|passport)\b/i,
+      reason: "Asks you to pay for a visa, permit or passport" },
+    { id: "gift-crypto", weight: 35,
+      re: /\b(gift ?cards?|crypto(currency)?|bitcoin|usdt|western union|moneygram|wire transfer|bank transfer to (a )?personal)\b/i,
+      reason: "Mentions gift cards, crypto or wire transfer" },
+    { id: "documents", weight: 30,
+      re: /\b(send|share|submit|upload|whatsapp)\b[^.]{0,60}\b(passport copy|passport|emirates id|aadhaar|bank (account|details|statement)|iban|otp|pin|cvv|password)\b[^.]{0,40}\b(before|now|first|today|immediately)?\b/i,
+      reason: "Asks for passport, ID or bank details before a real offer" },
+    { id: "chat-only", weight: 20,
+      re: /\b(contact|apply|message|chat|reach)( us| me)?\b[^.]{0,30}\b(on|via|through|at)\s+(whatsapp|telegram)\b|\b(whatsapp|telegram)\s*(only|number|me|us|:|\+?\d)/i,
+      reason: "Contact is only through WhatsApp or Telegram" },
+    { id: "no-interview", weight: 20,
+      re: /\b(no interview|without (an )?interview|direct (joining|selection|appointment)|immediate (joining|selection|offer)|offer letter (today|immediately|without)|guaranteed (job|visa|placement|selection))\b/i,
+      reason: "Promises a job or offer with no interview" },
+    { id: "personal-email", weight: 15,
+      re: /[\w.+-]+@(gmail|yahoo|hotmail|outlook|rediffmail)\.(com|in|co\.in)\b/i,
+      reason: "Contact email is a personal email address, not a company domain" },
+    { id: "salary-hype", weight: 15,
+      re: /\b(earn|salary|income)\b[^.]{0,40}\b(up to|easy|guaranteed|per day|daily|weekly)\b[^.]{0,30}(\$|aed|usd|rs\.?|inr|\d{3,})/i,
+      reason: "Salary or earnings sound too good or too easy" },
+    { id: "pressure", weight: 10,
+      re: /\b(urgent(ly)? (hiring|required|needed)|apply (now|today|immediately)|limited (seats|slots|vacancies)|last chance|hurry|act fast|only \d+ (seats|slots) left)\b/i,
+      reason: "Pressure to apply immediately" },
+  ];
+  function scamCheck(job) {
+    job = job || {};
+    var text = [job.title, job.company, job.location, job.category,
+      (job.tags || []).join(" "), job.salary,
+      job.searchText || job.description || ""].join("\n");
+    var reasons = [], score = 0;
+    SCAM_SIGNALS.forEach(function (signal) {
+      if (signal.re.test(text)) {
+        score += signal.weight;
+        reasons.push({ id: signal.id, reason: signal.reason });
+      }
+    });
+    var level = score >= 40 ? "high" : score >= 15 ? "caution" : "none";
+    return { level: level, score: score, reasons: reasons };
   }
 
   // --- Relevance ---
@@ -315,6 +428,10 @@
         function () { notices.push("Remotive is unavailable right now."); }
       ));
     }
+    tasks.push(fetchJobicy(keyword, options).then(
+      function (items) { jobs.push(items); },
+      function () { notices.push("Jobicy is unavailable right now."); }
+    ));
     tasks.push(fetchArbeitnow(options).then(
       function (items) { jobs.push(items); },
       function () { notices.push("Arbeitnow is unavailable right now."); }
@@ -343,6 +460,11 @@
     mapArbeitnowJob: mapArbeitnowJob,
     mapArbeitnowResponse: mapArbeitnowResponse,
     fetchArbeitnow: fetchArbeitnow,
+    JOBICY_URL: JOBICY_URL,
+    mapJobicyJob: mapJobicyJob,
+    mapJobicyResponse: mapJobicyResponse,
+    fetchJobicy: fetchJobicy,
+    scamCheck: scamCheck,
     tokens: tokens,
     relevance: relevance,
     filterRelevant: filterRelevant,

@@ -1,8 +1,8 @@
-/* AJUA Careers AI V1.1 — Tamil/Hindi/Urdu UI on the V1.0 final package. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.2 — Tamil/Hindi/Urdu UI on the V1.0 final package. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// V1.1 i18n: t() translates core UI strings (English key = fallback).
+// V1.2 i18n: t() translates core UI strings (English key = fallback).
 const t=(text,vars)=>globalThis.AjuaI18n?globalThis.AjuaI18n.t(text,vars):text;
 const samples=[
  {id:'s1',title:'Mechanical / HVAC Draftsman',company:'Example Engineering',location:'Dubai, UAE',type:'Full-time',category:'MEP',workMode:'On-site',posted:'2026-12-22',status:'Example',desc:'Prepare HVAC shop drawings, ductwork layouts and coordination.',skills:['HVAC','AutoCAD','ductwork','shop drawings'],sample:true},
@@ -189,7 +189,9 @@ function liveJobCard(j){
   const saved=cloudData.saved.some(x=>x.id===j.id);
   const skillHits=window.AjuaLiveJobs?window.AjuaLiveJobs.skillMatches(j,cloudProfileField('skills','skills')):[];
   const skillTag=skillHits.length?'<span class="tag green">'+esc(t('Skill keyword match'))+': '+esc(skillHits.join(', '))+'</span>':'';
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+skillTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
+  const scam=window.AjuaLiveJobs&&window.AjuaLiveJobs.scamCheck?window.AjuaLiveJobs.scamCheck(j):{level:'none'};
+  const scamTag=scam.level==='none'?'':'<button type="button" class="tag scam-tag scam-'+scam.level+'" data-scam-check="'+esc(j.id)+'">⚠ '+esc(t(scam.level==='high'?'Warning signs found':'Check carefully'))+'</button>';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+skillTag+scamTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
 }
 function cloudSavedSection(){
   if(cloudData.status==='error')return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2>'+notice(cloudData.error)+'</section>';
@@ -231,10 +233,46 @@ function askAiSection(){
       +'</div>';
   }
   const summary=liveJobs.items.length?'<div class="actions"><button type="button" class="btn secondary" data-ai-summary="1">'+esc(t('AI summary of these results'))+'</button></div>':'';
-  return '<section class="panel"><h2>'+esc(t('Ask your AI'))+'</h2><p class="muted">'+esc(t('Describe the job you want in your own words, any language. Using:'))+' <b>'+esc(activeAiLabel())+'</b>. '+esc(t('AI only suggests searches — it never invents listings; real jobs come from Remotive and Arbeitnow below.'))+'</p><form id="askaiform" class="toolbar">'+area('askText','What job are you looking for?',askAi.text,2)+submit('Ask your AI')+'</form>'+body+summary+'</section>';
+  return '<section class="panel"><h2>'+esc(t('Ask your AI'))+'</h2><p class="muted">'+esc(t('Describe the job you want in your own words, any language. Using:'))+' <b>'+esc(activeAiLabel())+'</b>. '+esc(t('AI only suggests searches — it never invents listings; real jobs come from Remotive, Arbeitnow and Jobicy below.'))+'</p><form id="askaiform" class="toolbar">'+area('askText','What job are you looking for?',askAi.text,2)+submit('Ask your AI')+'</form>'+body+summary+'</section>';
+}
+
+function safetyChecklistHtml(){
+  const items=[
+    'Never pay money for a job — no fee, deposit or visa charge to an agent or person.',
+    'Check the company on its official website. Apply from there if you can.',
+    'A real company email uses the company name, not Gmail or Yahoo.',
+    'Do a real interview first. Send passport or bank details only after a written offer from the company.',
+    'If it feels wrong, stop and report the listing on the source site.'];
+  return '<ul class="safety-list">'+items.map(i=>'<li>'+esc(t(i))+'</li>').join('')+'</ul>';
+}
+function safetyModal(job){
+  const check=job&&window.AjuaLiveJobs?window.AjuaLiveJobs.scamCheck(job):{level:'none',reasons:[]};
+  modal('<h2>'+esc(t(check.level==='high'?'Warning signs found':'Check carefully'))+'</h2>'
+    +(job?'<p><b>'+esc(job.title)+'</b> · '+esc(job.company)+'</p>':'')
+    +(check.reasons.length?'<p>'+esc(t('We found these warning signs in this listing. It does not prove the job is fake — please check carefully before you apply or share anything:'))+'</p><ul class="safety-list">'
+      +check.reasons.map(r=>'<li>'+esc(t(r.reason))+'</li>').join('')+'</ul>'
+      :'<p>'+esc(t('No warning signs found in this listing text. Still check carefully before you apply or share anything:'))+'</p>')
+    +'<h3>'+esc(t('Stay safe'))+'</h3>'+safetyChecklistHtml()
+    +'<div class="actions">'+button('Close','data-close','secondary')+'</div>');
+}
+function isGulfPlace(place){
+  return /\b(dubai|uae|emirates|abu dhabi|sharjah|qatar|doha|saudi|riyadh|jeddah|kuwait|oman|muscat|bahrain|gulf)\b/i.test(String(place||''));
+}
+function curatedGulfSection(){
+  const D=window.AjuaCompanies||globalThis.AjuaCompanies;
+  const list=(D&&D.CURATED_GULF)||[];
+  if(!list.length)return '';
+  const cards=list.map(c=>'<article class="panel compact-panel curated-card"><h3>'+esc(c.name)+'</h3>'
+    +'<p class="muted">'+esc(c.city)+', '+esc(c.country)+' · '+esc(t(c.type))+'</p>'
+    +'<div class="actions"><a class="btn secondary" href="'+esc(c.careersUrl)+'" target="_blank" rel="noopener noreferrer">'
+    +esc(t(c.linkKind==='careers'?'Official careers page':'Official website'))+'</a></div></article>').join('');
+  return '<section class="panel"><h2>'+esc(t('Gulf construction & MEP companies — official careers pages'))+'</h2>'
+    +'<p class="muted">'+esc(t('Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.'))+'</p>'
+    +'<div class="company-grid live-company-grid">'+cards+'</div>'
+    +'<div class="actions">'+nav('companies','Search companies by type and country','secondary')+'</div></section>';
 }
 function liveJobsSection(){
-  const chips=['All','Remotive','Arbeitnow'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
+  const chips=['All','Remotive','Arbeitnow','Jobicy'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
   let body='';
   if(liveJobs.status==='loading')body='<div class="empty">'+esc(t('Loading live jobs…'))+'</div>';
   else if(liveJobs.status==='error')body='<div class="empty">'+esc(liveJobs.error)+'</div>';
@@ -254,7 +292,10 @@ function liveJobsSection(){
   }
   else body='<div class="empty">'+esc(t('Search live jobs from around the world.'))+'</div>';
   const notices=liveJobs.notices&&liveJobs.notices.length?notice(liveJobs.notices.join(' ')):'';
-  return '<section class="panel"><h2>'+esc(t('Live jobs'))+'</h2><p class="muted">'+esc(t('Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, jobs in that place are shown first, then related jobs in other countries / remote below a divider. Applying opens the listing on the source site.'))+'</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div><p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
+  const gulfThin=liveJobs.status==='done'&&isGulfPlace(liveJobs.location)
+    &&window.AjuaLiveJobs.groupJobsByLocation(liveJobs.items,liveJobs.location).local.length<3;
+  return '<div class="notice safety-banner">🛡 '+esc(t('Stay safe: never pay money for a job.'))+' <button type="button" class="linkbtn" data-safety="1">'+esc(t('How to check a job'))+'</button></div>'
+    +'<section class="panel"><h2>'+esc(t('Live jobs'))+'</h2><p class="muted">'+esc(t('Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, jobs in that place are shown first, then related jobs in other countries / remote below a divider. Applying opens the listing on the source site.'))+'</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div><p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'+(gulfThin?curatedGulfSection():'');
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
@@ -336,14 +377,14 @@ function dashboard(){
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
    '<section class="hero"><div><h2>'+esc(t('Find the right role, with AI by your side.'))+'</h2><p>'+esc(t(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.'))+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
    '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?t('Using: {name}',{name:activeAiLabel()}):'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(t(a))+'</span><strong>'+esc(b)+'</strong><small>'+esc(t(c))+'</small></div>').join('')+'</div>'+
-   (cloudWorkspace?'<section class="panel"><h2>'+esc(t('Cloud profile'))+'</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>'+esc(t('Skills'))+': '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>'+esc(t('Your workspace'))+'</h2><div class="checkrow">✓ '+esc(t('Live jobs via Remotive and Arbeitnow'))+'</div><div class="checkrow">✓ '+esc(t('Company search by type and country, with published contacts'))+'</div><div class="checkrow">✓ '+esc(t('Saved jobs and applications sync to cloud'))+'</div><div class="checkrow">✓ '+esc(t('AI drafting from your reviewed facts'))+'</div><div class="checkrow">✓ '+esc(t('Original CV files stay on this device'))+'</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>'+esc(t('Explore fictional roles'))+'</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>'+esc(t('Guest preview'))+'</h2><p>'+esc(t('Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.'))+'</p><div class="checkrow">✓ '+esc(t('Fictional examples'))+'</div><div class="checkrow">✓ '+esc(t('Device-only original CVs'))+'</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
+   (cloudWorkspace?'<section class="panel"><h2>'+esc(t('Cloud profile'))+'</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>'+esc(t('Skills'))+': '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>'+esc(t('Your workspace'))+'</h2><div class="checkrow">✓ '+esc(t('Live jobs via Remotive, Arbeitnow and Jobicy'))+'</div><div class="checkrow">✓ '+esc(t('Company search by type and country, with published contacts'))+'</div><div class="checkrow">✓ '+esc(t('Saved jobs and applications sync to cloud'))+'</div><div class="checkrow">✓ '+esc(t('AI drafting from your reviewed facts'))+'</div><div class="checkrow">✓ '+esc(t('Original CV files stay on this device'))+'</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>'+esc(t('Explore fictional roles'))+'</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>'+esc(t('Guest preview'))+'</h2><p>'+esc(t('Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.'))+'</p><div class="checkrow">✓ '+esc(t('Fictional examples'))+'</div><div class="checkrow">✓ '+esc(t('Device-only original CVs'))+'</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
   const saved=page==='saved';
   if(workspace==='cloud'){
     if(saved)return heading('Saved jobs','Review your shortlist.')+cloudSavedSection();
     maybeAutoSearchLiveJobs();
-    return heading('Find jobs','One search across live listings from Remotive and Arbeitnow.')+askAiSection()+liveJobsSection();
+    return heading('Find jobs','One search across live listings from Remotive, Arbeitnow and Jobicy.')+askAiSection()+liveJobsSection();
   }
   const list=C.filterJobs(all().filter(j=>(!saved||state.saved.includes(j.id))&&!state.hidden.includes(j.id)),filters);
   return heading(saved?'Saved jobs':'Find jobs',saved?'Review your shortlist.':'Search fictional examples or add your own unverified records.',canWork()&&!saved?button('Add job','id="addjob"'):'')+
@@ -472,17 +513,17 @@ function companiesPage(){
   if(lc.status==='loading')hireBody='<div class="empty">'+esc(t('Checking live listings…'))+'</div>';
   else if(lc.status==='error')hireBody='<div class="empty">'+esc(lc.error)+'</div>';
   else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+esc(t('{n} companies hiring now',{n:lc.companies.length}))+'</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
-  else if(lc.status==='done')hireBody='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d in live listings right now. Remotive and Arbeitnow are remote- and Europe-heavy, so Gulf / MEP hiring may be few.</div>';
+  else if(lc.status==='done')hireBody='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d in live listings right now. Remotive, Arbeitnow and Jobicy are remote- and Europe-heavy, so Gulf / MEP hiring may be few.</div>';
   else hireBody='<div class="empty">'+esc(t('Press Search above and hiring companies for that type will also appear here.'))+'</div>';
   const notices=lc.notices&&lc.notices.length?notice(lc.notices.join(' ')):'';
   return heading('Companies','Find real companies by type and country, with every published way to reach them.')
     +'<section class="panel"><h2>'+esc(t('Find companies'))+'</h2>'+guidedCompanyForm()+dirBody
     +'<p class="muted">Company data \u00a9 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL), via the Overpass API. Only published contacts are shown.</p></section>'
     +'<section class="panel"><h2>'+esc(t('Companies hiring now (from live listings)'))+'</h2>'
-    +'<p class="muted">Same search, second source: companies named by live Remotive / Arbeitnow listings for the chosen type'+(ds.worldwide?'':' and country')+'.</p>'
+    +'<p class="muted">Same search, second source: companies named by live Remotive / Arbeitnow / Jobicy listings for the chosen type'+(ds.worldwide?'':' and country')+'.</p>'
     +notices+hireBody
-    +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>'
-    +savedCompaniesSection(true);
+    +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'
+    +curatedGulfSection()+savedCompaniesSection(true);
 }
 function applicationsPage(){
   if(workspace==='cloud')return heading('Applications','Track applications you submit on source sites. Synced to your cloud workspace.')+cloudApplicationsSection()+(state.applications.length?'<section class="panel"><h2>Local draft records</h2><p class="muted">Older device-only drafts. Nothing is sent from here.</p></section>':'');
@@ -803,6 +844,11 @@ function download(name,data,type){const url=URL.createObjectURL(data instanceof 
 function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
+  const scamBtn=e.target.closest('[data-scam-check],[data-safety]');
+  if(scamBtn&&(scamBtn.dataset.scamCheck||scamBtn.dataset.safety)){
+    const job=scamBtn.dataset.scamCheck?liveJobs.items.find(x=>x.id===scamBtn.dataset.scamCheck):null;
+    safetyModal(job);return;
+  }
   const chipBtn=e.target.closest('[data-live-source]');if(chipBtn&&chipBtn.dataset.liveSource){liveJobs.sourceFilter=chipBtn.dataset.liveSource;render();return;}
   const filterBtn=e.target.closest('[data-connect-filter]');if(filterBtn&&filterBtn.dataset.connectFilter){byo.filter=filterBtn.dataset.connectFilter;byo.openPanel=null;render();return;}
   const connectBtn=e.target.closest('[data-connect-open]');if(connectBtn&&connectBtn.dataset.connectOpen){const cid=connectBtn.dataset.connectOpen;byo.openPanel=byo.openPanel===cid?null:cid;render();return;}

@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.1 - UI translations (English, Tamil, Hindi, Urdu).
+// AJUA Careers AI V1.2 - UI translations (English, Tamil, Hindi, Urdu).
 // Keys are the English UI strings themselves: t("Search") returns the
 // translation for the chosen language, or the English text unchanged
 // when a translation is missing, so a raw key is never shown. Job and
@@ -1045,6 +1045,119 @@
   };
   Object.keys(EXTRA3).forEach(function (loc) {
     DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA3[loc]);
+  });
+  var EXTRA4 = {
+    ta: {
+      "Check carefully": "கவனமாகச் சோதியுங்கள்",
+      "Warning signs found": "எச்சரிக்கை அறிகுறிகள் உள்ளன",
+      "Stay safe": "பாதுகாப்பாக இருங்கள்",
+      "How to check a job": "வேலையை எப்படிச் சோதிப்பது",
+      "Stay safe: never pay money for a job.": "பாதுகாப்பு: வேலைக்காக ஒருபோதும் பணம் கொடுக்காதீர்கள்.",
+      "We found these warning signs in this listing. It does not prove the job is fake — please check carefully before you apply or share anything:": "இந்த வேலைப் பட்டியலில் இந்த எச்சரிக்கை அறிகுறிகள் உள்ளன. இது போலி என்று நிரூபிக்காது — விண்ணப்பிக்கும் முன் அல்லது எதையும் பகிரும் முன் கவனமாகச் சோதியுங்கள்:",
+      "No warning signs found in this listing text. Still check carefully before you apply or share anything:": "இந்தப் பட்டியலில் எச்சரிக்கை அறிகுறிகள் இல்லை. இருந்தாலும் விண்ணப்பிக்கும் முன் கவனமாகச் சோதியுங்கள்:",
+      "Never pay money for a job — no fee, deposit or visa charge to an agent or person.": "வேலைக்காக ஒருபோதும் பணம் கொடுக்காதீர்கள் — agent-க்கோ நபருக்கோ fee, deposit, visa கட்டணம் கூடாது.",
+      "Check the company on its official website. Apply from there if you can.": "நிறுவனத்தின் official website-இல் சோதியுங்கள். முடிந்தால் அங்கிருந்தே விண்ணப்பியுங்கள்.",
+      "A real company email uses the company name, not Gmail or Yahoo.": "உண்மையான நிறுவன email-இல் நிறுவனப் பெயர் இருக்கும், Gmail/Yahoo இருக்காது.",
+      "Do a real interview first. Send passport or bank details only after a written offer from the company.": "முதலில் உண்மையான interview செய்யுங்கள். நிறுவனத்திடமிருந்து எழுத்து offer வந்த பிறகே passport அல்லது bank விவரம் அனுப்புங்கள்.",
+      "If it feels wrong, stop and report the listing on the source site.": "சந்தேகமாக இருந்தால் நிறுத்தி, மூலத் தளத்தில் report செய்யுங்கள்.",
+      "Asks you to pay money (fee, deposit or charge) for the job": "வேலைக்காகப் பணம் (fee, deposit) கேட்கிறது",
+      "Asks you to pay for a visa, permit or passport": "Visa, permit அல்லது passport-க்குப் பணம் கேட்கிறது",
+      "Mentions gift cards, crypto or wire transfer": "Gift card, crypto அல்லது wire transfer பற்றிச் சொல்கிறது",
+      "Asks for passport, ID or bank details before a real offer": "உண்மையான offer-க்கு முன் passport, ID அல்லது bank விவரம் கேட்கிறது",
+      "Contact is only through WhatsApp or Telegram": "தொடர்பு WhatsApp அல்லது Telegram வழியாக மட்டும்",
+      "Promises a job or offer with no interview": "Interview இல்லாமல் வேலை அல்லது offer தருவதாகச் சொல்கிறது",
+      "Contact email is a personal email address, not a company domain": "தொடர்பு email தனிப்பட்ட email, நிறுவன domain அல்ல",
+      "Salary or earnings sound too good or too easy": "சம்பளம் அல்லது வருமானம் மிக அதிகமாக/எளிதாகத் தெரிகிறது",
+      "Pressure to apply immediately": "உடனே விண்ணப்பிக்க அழுத்தம் தருகிறது",
+      "Gulf construction & MEP companies — official careers pages": "Gulf கட்டுமான & MEP நிறுவனங்கள் — official careers பக்கங்கள்",
+      "Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "பெரிய Gulf நிறுவனங்களின் தேர்ந்த இணைப்புகள். இவை official careers பக்கங்கள், இங்கே live வேலைகள் அல்ல — நிறுவனப் பக்கத்தைத் திறந்து இப்போதைய வேலைகளைப் பார்த்து அங்கே விண்ணப்பியுங்கள்.",
+      "Official careers page": "Official careers பக்கம்",
+      "Official website": "Official website",
+      "Search companies by type and country": "வகை, நாடு வாரியாக நிறுவனங்களைத் தேடு",
+      "MEP": "MEP",
+      "Civil": "Civil",
+      "Construction": "கட்டுமானம்",
+      "Facilities": "Facilities",
+      "Engineering consultancy": "Engineering consultancy",
+      "One search across live listings from Remotive, Arbeitnow and Jobicy.": "Remotive, Arbeitnow, Jobicy நேரடிப் பட்டியல்களில் ஒரே தேடல்.",
+      "Live jobs via Remotive, Arbeitnow and Jobicy": "Remotive, Arbeitnow, Jobicy வழியாக நேரடி வேலைகள்",
+      "AI only suggests searches — it never invents listings; real jobs come from Remotive, Arbeitnow and Jobicy below.": "AI தேடல்களை மட்டும் பரிந்துரைக்கும் — வேலைகளை உருவாக்காது; உண்மையான வேலைகள் கீழே Remotive, Arbeitnow, Jobicy-யிலிருந்து வரும்."
+    },
+    hi: {
+      "Check carefully": "ध्यान से जाँचें",
+      "Warning signs found": "चेतावनी के संकेत मिले",
+      "Stay safe": "सुरक्षित रहें",
+      "How to check a job": "नौकरी कैसे जाँचें",
+      "Stay safe: never pay money for a job.": "सुरक्षित रहें: नौकरी के लिए कभी पैसे न दें।",
+      "We found these warning signs in this listing. It does not prove the job is fake — please check carefully before you apply or share anything:": "इस सूची में ये चेतावनी संकेत मिले। इससे साबित नहीं होता कि नौकरी नकली है — आवेदन या कुछ साझा करने से पहले ध्यान से जाँचें:",
+      "No warning signs found in this listing text. Still check carefully before you apply or share anything:": "इस सूची में चेतावनी संकेत नहीं मिले। फिर भी आवेदन से पहले ध्यान से जाँचें:",
+      "Never pay money for a job — no fee, deposit or visa charge to an agent or person.": "नौकरी के लिए कभी पैसे न दें — agent या व्यक्ति को fee, deposit या visa शुल्क नहीं।",
+      "Check the company on its official website. Apply from there if you can.": "कंपनी की official website पर जाँचें। हो सके तो वहीं से आवेदन करें।",
+      "A real company email uses the company name, not Gmail or Yahoo.": "असली कंपनी email में कंपनी का नाम होता है, Gmail/Yahoo नहीं।",
+      "Do a real interview first. Send passport or bank details only after a written offer from the company.": "पहले असली interview करें। कंपनी से लिखित offer के बाद ही passport या bank विवरण भेजें।",
+      "If it feels wrong, stop and report the listing on the source site.": "गलत लगे तो रुकें और मूल साइट पर report करें।",
+      "Asks you to pay money (fee, deposit or charge) for the job": "नौकरी के लिए पैसे (fee, deposit) माँगता है",
+      "Asks you to pay for a visa, permit or passport": "Visa, permit या passport के लिए पैसे माँगता है",
+      "Mentions gift cards, crypto or wire transfer": "Gift card, crypto या wire transfer का ज़िक्र है",
+      "Asks for passport, ID or bank details before a real offer": "असली offer से पहले passport, ID या bank विवरण माँगता है",
+      "Contact is only through WhatsApp or Telegram": "संपर्क केवल WhatsApp या Telegram से है",
+      "Promises a job or offer with no interview": "Interview के बिना नौकरी या offer का वादा करता है",
+      "Contact email is a personal email address, not a company domain": "संपर्क email निजी email है, कंपनी domain नहीं",
+      "Salary or earnings sound too good or too easy": "वेतन या कमाई बहुत अच्छी/आसान लगती है",
+      "Pressure to apply immediately": "तुरंत आवेदन का दबाव डालता है",
+      "Gulf construction & MEP companies — official careers pages": "Gulf निर्माण और MEP कंपनियाँ — official careers पेज",
+      "Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "बड़ी Gulf कंपनियों के चुने हुए लिंक। ये official careers पेज हैं, यहाँ live नौकरियाँ नहीं — कंपनी पेज खोलकर वर्तमान नौकरियाँ देखें और वहीं आवेदन करें।",
+      "Official careers page": "Official careers पेज",
+      "Official website": "Official website",
+      "Search companies by type and country": "प्रकार और देश से कंपनियाँ खोजें",
+      "MEP": "MEP",
+      "Civil": "Civil",
+      "Construction": "निर्माण",
+      "Facilities": "Facilities",
+      "Engineering consultancy": "Engineering consultancy",
+      "One search across live listings from Remotive, Arbeitnow and Jobicy.": "Remotive, Arbeitnow और Jobicy की live सूची में एक खोज।",
+      "Live jobs via Remotive, Arbeitnow and Jobicy": "Remotive, Arbeitnow और Jobicy से live नौकरियाँ",
+      "AI only suggests searches — it never invents listings; real jobs come from Remotive, Arbeitnow and Jobicy below.": "AI केवल खोज सुझाता है — नौकरियाँ नहीं बनाता; असली नौकरियाँ नीचे Remotive, Arbeitnow और Jobicy से आती हैं।"
+    },
+    ur: {
+      "Check carefully": "احتیاط سے جانچیں",
+      "Warning signs found": "انتباہی نشانیاں ملیں",
+      "Stay safe": "محفوظ رہیں",
+      "How to check a job": "نوکری کیسے جانچیں",
+      "Stay safe: never pay money for a job.": "محفوظ رہیں: نوکری کے لیے کبھی پیسے نہ دیں۔",
+      "We found these warning signs in this listing. It does not prove the job is fake — please check carefully before you apply or share anything:": "اس فہرست میں یہ انتباہی نشانیاں ملیں۔ اس سے ثابت نہیں ہوتا کہ نوکری جعلی ہے — درخواست یا کچھ بانٹنے سے پہلے احتیاط سے جانچیں:",
+      "No warning signs found in this listing text. Still check carefully before you apply or share anything:": "اس فہرست میں انتباہی نشانیاں نہیں ملیں۔ پھر بھی درخواست سے پہلے احتیاط سے جانچیں:",
+      "Never pay money for a job — no fee, deposit or visa charge to an agent or person.": "نوکری کے لیے کبھی پیسے نہ دیں — agent یا شخص کو fee، deposit یا visa فیس نہیں۔",
+      "Check the company on its official website. Apply from there if you can.": "کمپنی کی official website پر جانچیں۔ ہو سکے تو وہیں سے درخواست کریں۔",
+      "A real company email uses the company name, not Gmail or Yahoo.": "اصل کمپنی email میں کمپنی کا نام ہوتا ہے، Gmail/Yahoo نہیں۔",
+      "Do a real interview first. Send passport or bank details only after a written offer from the company.": "پہلے اصل interview کریں۔ کمپنی سے تحریری offer کے بعد ہی passport یا bank تفصیل بھیجیں۔",
+      "If it feels wrong, stop and report the listing on the source site.": "غلط لگے تو رکیں اور اصل سائٹ پر report کریں۔",
+      "Asks you to pay money (fee, deposit or charge) for the job": "نوکری کے لیے پیسے (fee، deposit) مانگتا ہے",
+      "Asks you to pay for a visa, permit or passport": "Visa، permit یا passport کے لیے پیسے مانگتا ہے",
+      "Mentions gift cards, crypto or wire transfer": "Gift card، crypto یا wire transfer کا ذکر ہے",
+      "Asks for passport, ID or bank details before a real offer": "اصل offer سے پہلے passport، ID یا bank تفصیل مانگتا ہے",
+      "Contact is only through WhatsApp or Telegram": "رابطہ صرف WhatsApp یا Telegram سے ہے",
+      "Promises a job or offer with no interview": "Interview کے بغیر نوکری یا offer کا وعدہ کرتا ہے",
+      "Contact email is a personal email address, not a company domain": "رابطہ email ذاتی email ہے، کمپنی domain نہیں",
+      "Salary or earnings sound too good or too easy": "تنخواہ یا کمائی بہت اچھی/آسان لگتی ہے",
+      "Pressure to apply immediately": "فوراً درخواست کا دباؤ ڈالتا ہے",
+      "Gulf construction & MEP companies — official careers pages": "Gulf تعمیرات اور MEP کمپنیاں — official careers صفحات",
+      "Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "بڑی Gulf کمپنیوں کے منتخب لنک۔ یہ official careers صفحات ہیں، یہاں live نوکریاں نہیں — کمپنی صفحہ کھول کر موجودہ نوکریاں دیکھیں اور وہیں درخواست کریں۔",
+      "Official careers page": "Official careers صفحہ",
+      "Official website": "Official website",
+      "Search companies by type and country": "قسم اور ملک سے کمپنیاں تلاش کریں",
+      "MEP": "MEP",
+      "Civil": "Civil",
+      "Construction": "تعمیرات",
+      "Facilities": "Facilities",
+      "Engineering consultancy": "Engineering consultancy",
+      "One search across live listings from Remotive, Arbeitnow and Jobicy.": "Remotive، Arbeitnow اور Jobicy کی live فہرست میں ایک تلاش۔",
+      "Live jobs via Remotive, Arbeitnow and Jobicy": "Remotive، Arbeitnow اور Jobicy سے live نوکریاں",
+      "AI only suggests searches — it never invents listings; real jobs come from Remotive, Arbeitnow and Jobicy below.": "AI صرف تلاش تجویز کرتا ہے — نوکریاں نہیں بناتا؛ اصل نوکریاں نیچے Remotive، Arbeitnow اور Jobicy سے آتی ہیں۔"
+    }
+  };
+  Object.keys(EXTRA4).forEach(function (loc) {
+    DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA4[loc]);
   });
   // English is the key language: identity dictionary built from keys.
   DICTS.en = {};

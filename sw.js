@@ -1,10 +1,10 @@
-// AJUA Careers AI V1.1 service worker.
+// AJUA Careers AI V1.2 service worker.
 // Caches the app shell only (same-origin static files). API responses
 // (Supabase, Remotive, Arbeitnow, AI gateway, BYO AI providers, Overpass) are never cached: anything cross-origin
 // or non-GET goes straight to the network.
 "use strict";
 
-var CACHE = "ajua-careers-shell-v110";
+var CACHE = "ajua-careers-shell-v120";
 var SHELL = [
   "./",
   "./index.html",
@@ -13,7 +13,7 @@ var SHELL = [
   "./terms.html",
   "./404.html",
   "./style.css",
-  "./demo.css?v=110",
+  "./demo.css?v=120",
   "./mock-core.js",
   "./device-vault.js",
   "./resume-reader.js",
@@ -21,14 +21,14 @@ var SHELL = [
   "./device-backup.js",
   "./supabase-auth.js",
   "./remotive-jobs.js",
-  "./live-jobs.js?v=110",
+  "./live-jobs.js?v=120",
   "./ai-client.js",
-  "./byo-ai.js?v=110",
+  "./byo-ai.js?v=120",
   "./cloud-sync.js",
-  "./companies.js?v=110",
-  "./i18n.js?v=110",
-  "./app.js?v=110",
-  "./auth-page.js?v=110",
+  "./companies.js?v=120",
+  "./i18n.js?v=120",
+  "./app.js?v=120",
+  "./auth-page.js?v=120",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.1 - Guided company directory search.
+// AJUA Careers AI V1.2 - Guided company directory search.
 // Source: OpenStreetMap via the Overpass API (free, no key).
 // Owner flow: 1) What type of company? (construction-related first)
 //             2) Which country? (typed name, or Worldwide)
@@ -425,6 +425,52 @@
     });
   }
 
+
+  // --- Curated Gulf construction & MEP employers (V1.2) ---
+  // Official careers pages only, each URL verified 2027-01-02 against
+  // the employer's own site (search/fetch evidence in V120_NOTES.md).
+  // These are curated links, NOT live vacancies and NOT contacts:
+  // no emails are listed here. Group/global portals may need a
+  // UAE/Gulf filter on the employer's site.
+  var CURATED_GULF = [
+    { name: "ALEC", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.alec.ae/careers", linkKind: "careers", verified: true },
+    { name: "ASGC (Al Shafar General Contracting)", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.asgcgroup.com/career", linkKind: "careers", verified: true },
+    { name: "Khansaheb Group", city: "Dubai", country: "UAE", type: "Civil",
+      careersUrl: "https://khansaheb.com/life-at-khansaheb/", linkKind: "careers", verified: true },
+    { name: "Dutco Construction Group", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://careers.dutcoconstructiongroup.com/", linkKind: "careers", verified: true },
+    { name: "BK Gulf LLC", city: "Dubai", country: "UAE", type: "MEP",
+      careersUrl: "https://www.bkgulf.com/careers", linkKind: "careers", verified: true },
+    { name: "Trojan Construction Holding", city: "Abu Dhabi", country: "UAE", type: "Construction",
+      careersUrl: "https://careers.trojanholding.com/", linkKind: "careers", verified: true },
+    { name: "Wade Adams Contracting LLC", city: "Dubai", country: "UAE", type: "Civil",
+      careersUrl: "https://wadeadams.com/about-us/careers/", linkKind: "careers", verified: true },
+    { name: "CCC (Consolidated Contractors Company)", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.ccc.net/careers/", linkKind: "careers", verified: true },
+    { name: "Drake & Scull International (DSI)", city: "Dubai", country: "UAE", type: "MEP",
+      careersUrl: "https://www.drakescull.com/en/career", linkKind: "careers", verified: true },
+    { name: "Emrill Services LLC", city: "Dubai", country: "UAE", type: "Facilities",
+      careersUrl: "https://www.emrill.com/careers/", linkKind: "careers", verified: true },
+    { name: "Farnek Services LLC", city: "Dubai", country: "UAE", type: "Facilities",
+      careersUrl: "https://www.farnek.com/careers/", linkKind: "careers", verified: true },
+    { name: "Transguard Group", city: "Dubai", country: "UAE", type: "Facilities",
+      careersUrl: "https://transguardgroup.com/interviewwithus", linkKind: "careers", verified: true },
+    { name: "Al Naboodah Group", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://alnaboodah.com/en/Careers", linkKind: "careers", verified: true },
+    { name: "Shapoorji Pallonji (Mideast)", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://careers.shapoorji.com/", linkKind: "careers", verified: true },
+    { name: "Larsen & Toubro (L&T)", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.larsentoubro.com/careers", linkKind: "careers", verified: true },
+    { name: "China State Construction Middle East (CSCEC ME)", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.cscec.ae/china-state-construction-engineering-career-section/", linkKind: "careers", verified: true },
+    { name: "AG Engineering & Power Contracting (Al Ghurair)", city: "Dubai", country: "UAE", type: "MEP",
+      careersUrl: "https://al-ghurair.com/en/careers", linkKind: "careers", verified: true },
+    { name: "Laing O'Rourke Middle East", city: "Dubai", country: "UAE", type: "Construction",
+      careersUrl: "https://www.laingorourke.com/careers", linkKind: "careers", verified: true },
+  ];
+
   var api = {
     OVERPASS_URL: OVERPASS_URL,
     CATEGORIES: CATEGORIES,
@@ -440,6 +486,7 @@
     contactScore: contactScore,
     processElements: processElements,
     searchCompanies: searchCompanies,
+    CURATED_GULF: CURATED_GULF,
   };
   global.AjuaCompanies = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
