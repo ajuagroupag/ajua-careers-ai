@@ -304,3 +304,9 @@ table th{color:var(--muted)}
 .safety-banner{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .safety-list{line-height:1.7;padding-inline-start:22px}
 .curated-card h3{margin-bottom:6px}
+
+/* V1.3 Worldwide + related work */
+.related-tag{background:#eef6ee;border:1px solid #b9d8b9;color:#245c24}
+.related-divider{border-top-color:#2e7d32}
+.related-divider span{border-color:#2e7d32;color:#2e7d32}
+.live-group-head h3{margin:14px 0 10px}

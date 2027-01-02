@@ -1,6 +1,9 @@
-// AJUA Careers AI V1.2 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
-// V1.2 adds Jobicy (keyless, CORS "*", attribution + original URL kept)
-// and a scam-warning-signs detector (never a definitive "scam" label).
+// AJUA Careers AI V1.3 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// V1.3 adds an explicit Worldwide location choice and related-work
+// expansion: exact keyword matches first, then related trades below a
+// divider, so a thin exact search is never a dead end. V1.2 added Jobicy
+// (keyless, CORS "*", attribution + original URL kept) and a
+// scam-warning-signs detector (never a definitive "scam" label).
 // V0.20 adds Companies-hiring-now aggregation over the same listings.
 // Both APIs are keyless and send CORS "*", so the browser calls them
 // directly (verified 2027-01-01 for Arbeitnow). No third-party proxy.
@@ -331,6 +334,236 @@
     return { grouped: !!label, place: label, local: local, related: related };
   }
 
+  // --- Worldwide + location modes (V1.3) ---
+  // Explicit location choice in Find jobs:
+  //   worldwide - no location filter, all countries/sources
+  //   place     - typed country/city first, other countries below divider
+  //   exact     - only jobs in the typed country/city
+  //   remote    - typed place first, then remote jobs only below divider
+  var LOCATION_MODES = ["worldwide", "place", "exact", "remote"];
+  function isWorldwidePlace(place) {
+    var raw = String(place || "").toLowerCase().trim()
+      .replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+    return ["worldwide", "world wide", "all countries", "anywhere",
+      "global", "remote worldwide", "world"].indexOf(raw) >= 0;
+  }
+  function normalizeLocationMode(mode, place) {
+    if (isWorldwidePlace(place)) return "worldwide";
+    if (LOCATION_MODES.indexOf(mode) >= 0) {
+      // A place mode with no typed place behaves as Worldwide.
+      if (mode !== "worldwide" && !String(place || "").trim()) return "worldwide";
+      return mode;
+    }
+    return String(place || "").trim() ? "place" : "worldwide";
+  }
+  function isRemoteJob(job) {
+    if (job && job.remote === true) return true;
+    return /\b(remote|worldwide|anywhere|work from home|wfh)\b/i
+      .test(String((job && job.location) || ""));
+  }
+  // Apply a location mode to an already relevance-sorted list. Returns
+  // grouped local/related sections; exact mode drops non-local jobs,
+  // remote mode keeps local + remote only, worldwide keeps everything
+  // as one ungrouped list.
+  function filterByLocationMode(jobs, place, mode) {
+    var label = String(place || "").trim();
+    var m = normalizeLocationMode(mode, label);
+    if (m === "worldwide") {
+      return { mode: m, grouped: false, place: "", local: [],
+        related: (jobs || []).slice() };
+    }
+    var groups = groupJobsByLocation(jobs, label);
+    if (m === "exact") {
+      return { mode: m, grouped: true, place: label,
+        local: groups.local, related: [] };
+    }
+    if (m === "remote") {
+      return { mode: m, grouped: true, place: label, local: groups.local,
+        related: groups.related.filter(isRemoteJob) };
+    }
+    return { mode: m, grouped: true, place: label,
+      local: groups.local, related: groups.related };
+  }
+
+  // --- Related trades (V1.3) ---
+  // Owner request: "bring all related work too". Searching one trade
+  // also searches its neighbouring trades; results are shown below the
+  // exact matches, each card chipped with the related keyword that
+  // found it. Related matching is deliberately stricter than exact
+  // relevance (title/category/company word-start, or a specific skill
+  // phrase in the description of a trade-context listing) so related
+  // work does not flood with description-only noise (duct -> product).
+  var RELATED_TRADES = {
+    "mep": ["hvac", "electrical", "plumbing", "mechanical", "building services", "bim"],
+    "draftsman": ["draughtsman", "cad", "autocad", "revit", "bim", "shop drawings"],
+    "draughtsman": ["draftsman", "cad", "autocad", "revit", "bim", "shop drawings"],
+    "civil": ["structural", "site engineer", "quantity surveyor", "construction", "bim"],
+    "civil engineering": ["structural", "site engineer", "quantity surveyor", "construction"],
+    "hvac": ["ac technician", "duct", "chiller", "air conditioning", "mechanical", "mep"],
+    "electrical": ["electrician", "elv", "fire alarm", "mep", "power"],
+    "electrician": ["electrical", "elv", "fire alarm", "mep"],
+    "plumbing": ["pipe fitter", "drainage", "sanitary", "mep"],
+    "plumber": ["plumbing", "pipe fitter", "drainage", "mep"],
+    "construction": ["site engineer", "foreman", "supervisor", "hse", "safety", "qa qc"],
+    "fit out": ["interior", "joinery", "carpenter", "fitout"],
+    "fitout": ["interior", "joinery", "carpenter", "fit out"],
+    "interior": ["fit out", "joinery", "architect", "designer"],
+    "architecture": ["architect", "revit", "bim", "designer"],
+    "architect": ["architecture", "revit", "bim", "designer"],
+    "engineering": ["engineer", "mechanical", "electrical", "civil", "design"],
+    "engineer": ["engineering", "mechanical", "electrical", "design"],
+    "mechanical": ["hvac", "mep", "maintenance", "design engineer"],
+    "building materials": ["procurement", "sales engineer", "construction materials", "building supplies"],
+    "oil gas": ["petroleum", "offshore", "process engineer", "pipeline"],
+    "oil and gas": ["petroleum", "offshore", "process engineer", "pipeline"],
+    "marine": ["shipping", "maritime", "offshore", "naval"],
+    "manufacturing": ["production", "industrial", "factory", "quality"],
+    "software": ["developer", "programmer", "full stack", "backend", "frontend"],
+    "healthcare": ["nurse", "doctor", "medical", "clinic", "hospital"],
+    "hotel": ["hospitality", "housekeeping", "front office", "chef"],
+    "hospitality": ["hotel", "housekeeping", "front office", "chef"],
+    "retail": ["sales", "store", "merchandiser", "cashier"],
+    "logistics": ["warehouse", "supply chain", "freight", "transport"],
+    "education": ["teacher", "tutor", "instructor", "school"],
+    "finance": ["accountant", "banking", "audit", "accounts"],
+    "quantity surveyor": ["qs", "estimation", "cost engineer", "civil"],
+    "site engineer": ["civil", "construction", "supervisor", "structural"],
+    "safety": ["hse", "safety officer", "construction"],
+    "hse": ["safety", "safety officer", "construction"],
+    "autocad": ["cad", "draftsman", "draughtsman", "revit"],
+    "revit": ["bim", "autocad", "draftsman", "architect"],
+    "bim": ["revit", "autocad", "draftsman", "mep"],
+  };
+  var RELATED_LIMIT = 8; // related terms fetched per search (polite cap)
+  function normalizeQueryKey(query) {
+    return cleanCompanyQuery(query).toLowerCase()
+      .replace(/[^a-z0-9+# ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  // Related terms for a user query. Matches a whole query ("mep") or a
+  // trade phrase inside it ("hvac draftsman" combines both, capped).
+  // The user's own words are never repeated as a related term.
+  function relatedTermsFor(query, limit) {
+    var key = normalizeQueryKey(query);
+    if (!key) return [];
+    var cap = limit || RELATED_LIMIT;
+    var own = {};
+    key.split(" ").forEach(function (w) { own[w] = true; });
+    var groups = [];
+    if (RELATED_TRADES[key]) groups.push(RELATED_TRADES[key]);
+    // Phrase keys inside a longer query, in the order the user typed
+    // them (longest first on a tie, e.g. "site engineer" over "site").
+    Object.keys(RELATED_TRADES)
+      .filter(function (k) { return k !== key && (" " + key + " ").indexOf(" " + k + " ") >= 0; })
+      .sort(function (a, b) {
+        var d = (" " + key + " ").indexOf(" " + a + " ") -
+          (" " + key + " ").indexOf(" " + b + " ");
+        return d !== 0 ? d : b.length - a.length;
+      })
+      .forEach(function (k) { groups.push(RELATED_TRADES[k]); });
+    // Round-robin across matched trades so "hvac draftsman" keeps
+    // related terms from both trades inside the polite fetch cap.
+    var out = [], seen = {}, round = 0, added = true;
+    while (out.length < cap && added) {
+      added = false;
+      groups.forEach(function (terms) {
+        var term = terms[round];
+        if (!term) return;
+        added = true; // keep scanning later rounds past skipped terms
+        if (out.length >= cap || seen[term] || term === key) return;
+        if (term.indexOf(" ") < 0 && own[term]) return;
+        seen[term] = true;
+        out.push(term);
+      });
+      round++;
+    }
+    return out;
+  }
+  function escapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function wordStartHit(token, haystack) {
+    return new RegExp("(^|[^a-z0-9])" + escapeRegExp(token)).test(haystack);
+  }
+  function relatedTokens(term) {
+    return String(term || "").toLowerCase().split(/[^a-z0-9+#]+/)
+      .filter(function (t) { return t.length >= 2; });
+  }
+  // Specific skill phrases may match in the description when the listing
+  // is clearly a trade/engineering role; generic words may not.
+  var RELATED_SKILL_PHRASES = { "autocad": 1, "revit": 1, "bim": 1,
+    "shop drawings": 1, "building services": 1, "air conditioning": 1,
+    "draughtsman": 1, "chiller": 1, "duct": 1, "fire alarm": 1,
+    "pipe fitter": 1 };
+  var TRADE_CONTEXT = /\b(engineer|engineering|architect|construction|mechanical|electrical|design|draft|cad|bim|hvac|plumbing|technician|drafter|building|facility|facilities|maintenance|project)\b/;
+  function relatedScore(job, term) {
+    var toks = relatedTokens(term);
+    if (!toks.length) return 0;
+    var title = String(job.title || "").toLowerCase();
+    var cat = ((job.category || "") + " " + (job.tags || []).join(" ")).toLowerCase();
+    var company = String(job.company || "").toLowerCase();
+    var score = 0, all = true;
+    toks.forEach(function (t) {
+      var s = 0;
+      if (wordStartHit(t, title)) s += 10;
+      if (wordStartHit(t, cat)) s += 6;
+      if (wordStartHit(t, company)) s += 4;
+      if (!s) all = false;
+      score += s;
+    });
+    if (all) return score;
+    var desc = String(job.searchText || job.description || "").toLowerCase();
+    var phrase = new RegExp("(^|[^a-z0-9])" +
+      escapeRegExp(String(term).toLowerCase()) + "([^a-z0-9]|$)");
+    if (RELATED_SKILL_PHRASES[String(term).toLowerCase()] &&
+        phrase.test(desc) && TRADE_CONTEXT.test(title + " " + cat + " " + company)) {
+      return 3;
+    }
+    return 0;
+  }
+  // Related jobs from a pooled listing set: best related term per job,
+  // exact matches excluded, strongest first. Each result is a copy of
+  // the job with relatedTerm/relatedScore for the UI chip.
+  function relatedJobs(pool, keyword, exactItems, limit) {
+    var terms = relatedTermsFor(keyword);
+    if (!terms.length) return [];
+    var exactKeys = {};
+    (exactItems || []).forEach(function (j) { exactKeys[dedupeKey(j)] = true; });
+    var best = {}, order = [];
+    terms.forEach(function (term) {
+      (pool || []).forEach(function (job) {
+        var key = dedupeKey(job);
+        if (exactKeys[key]) return;
+        var score = relatedScore(job, term);
+        if (!score) return;
+        if (!best[key]) { best[key] = { job: job, term: term, score: score }; order.push(best[key]); }
+        else if (score > best[key].score) { best[key].term = term; best[key].score = score; }
+      });
+    });
+    order.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return String(b.job.posted || "").localeCompare(String(a.job.posted || ""));
+    });
+    return order.slice(0, limit || 30).map(function (x) {
+      var copy = {};
+      Object.keys(x.job).forEach(function (k) { copy[k] = x.job[k]; });
+      copy.relatedTerm = x.term;
+      copy.relatedScore = x.score;
+      return copy;
+    });
+  }
+  function dedupeJobs(lists) {
+    var seen = {}, out = [];
+    (lists || []).forEach(function (list) {
+      (list || []).forEach(function (job) {
+        var key = dedupeKey(job);
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push(job);
+      });
+    });
+    return out;
+  }
+
   // --- Profile skill keyword match ---
   // Honest keyword overlap only - never a qualification score.
   function parseSkills(skills) {
@@ -416,42 +649,82 @@
     return order.slice(0, limit || 60);
   }
 
-  // Fetch both sources; one failing must not hide the other.
+  // Fetch all sources; one failing must not hide the others.
   // remotiveFetch(query) is injected (AjuaRemotiveJobs.fetchJobs).
+  // options: {location, locationMode, worldwide, includeRelated, fetch}
+  // V1.3: with includeRelated, each related trade term (capped) is also
+  // fetched from Remotive + Jobicy in parallel; Arbeitnow's full feed is
+  // fetched once and filtered locally for every term. Exact matches and
+  // related work are returned separately (items = exact + related, so
+  // save/track/explain lookups keep working on related cards).
   function searchAll(keyword, remotiveFetch, options) {
     options = options || {};
-    var jobs = [], notices = [];
-    var tasks = [];
-    if (typeof remotiveFetch === "function") {
-      tasks.push(remotiveFetch(keyword).then(
-        function (items) { jobs.push(items); },
-        function () { notices.push("Remotive is unavailable right now."); }
+    var place = String(options.location || "").trim();
+    var mode = normalizeLocationMode(
+      options.worldwide ? "worldwide" : options.locationMode, place);
+    if (mode === "worldwide") place = "";
+    var relatedTerms = options.includeRelated ? relatedTermsFor(keyword) : [];
+    var lists = [], notices = [], tasks = [], anySourceOk = false;
+    function addTask(promise, failNotice) {
+      tasks.push(promise.then(
+        function (items) { anySourceOk = true; lists.push(items); },
+        function () { if (failNotice) notices.push(failNotice); }
       ));
     }
-    tasks.push(fetchJobicy(keyword, options).then(
-      function (items) { jobs.push(items); },
-      function () { notices.push("Jobicy is unavailable right now."); }
-    ));
-    tasks.push(fetchArbeitnow(options).then(
-      function (items) { jobs.push(items); },
-      function () { notices.push("Arbeitnow is unavailable right now."); }
-    ));
+    if (typeof remotiveFetch === "function") {
+      addTask(remotiveFetch(keyword), "Remotive is unavailable right now.");
+    }
+    addTask(fetchJobicy(keyword, options), "Jobicy is unavailable right now.");
+    addTask(fetchArbeitnow(options), "Arbeitnow is unavailable right now.");
+    var relatedFailed = false;
+    relatedTerms.forEach(function (term) {
+      if (typeof remotiveFetch === "function") {
+        tasks.push(remotiveFetch(term).then(
+          function (items) { lists.push(items); },
+          function () { relatedFailed = true; }));
+      }
+      tasks.push(fetchJobicy(term, options).then(
+        function (items) { lists.push(items); },
+        function () { relatedFailed = true; }));
+    });
     return Promise.all(tasks).then(function () {
-      if (!jobs.length) {
+      if (!anySourceOk) {
         throw new Error("Live job sources are unavailable right now. Try again shortly.");
       }
-      var place = String(options.location || "").trim();
+      if (relatedFailed) {
+        notices.push("Some related-work searches are unavailable right now.");
+      }
+      var pool = dedupeJobs(lists);
       // Widen the relevance cap when grouping so in-place jobs are not
       // crowded out, then cap the combined list with local jobs first.
-      var merged = mergeJobs(jobs, keyword, place ? 200 : 60);
-      var groups = groupJobsByLocation(merged, place);
-      var items = groups.grouped
-        ? groups.local.concat(groups.related).slice(0, Math.max(60, groups.local.length))
-        : merged;
-      if (groups.grouped) {
-        groups = groupJobsByLocation(items, place);
+      var exactAll = filterRelevant(pool, keyword);
+      var exact = exactAll.slice(0, mode === "worldwide" ? 60 : 200);
+      var exactGroups = filterByLocationMode(exact, place, mode);
+      if (exactGroups.grouped) {
+        exact = exactGroups.local.concat(exactGroups.related)
+          .slice(0, Math.max(60, exactGroups.local.length));
+        exactGroups = filterByLocationMode(exact, place, mode);
       }
-      return { items: items, groups: groups, notices: notices };
+      var related = relatedTerms.length
+        ? relatedJobs(pool, keyword, exactAll, 30) : [];
+      var relatedGroups = filterByLocationMode(related, place, mode);
+      if (relatedGroups.grouped) {
+        related = relatedGroups.local.concat(relatedGroups.related);
+        relatedGroups = filterByLocationMode(related, place, mode);
+      }
+      return {
+        items: exact.concat(related),
+        exactItems: exact,
+        relatedItems: related,
+        relatedTerms: relatedTerms,
+        groups: exactGroups,
+        exactGroups: exactGroups,
+        relatedGroups: relatedGroups,
+        locationMode: mode,
+        worldwide: mode === "worldwide",
+        place: place,
+        notices: notices,
+      };
     });
   }
 
@@ -472,6 +745,16 @@
     placeTerms: placeTerms,
     isLocationMatch: isLocationMatch,
     groupJobsByLocation: groupJobsByLocation,
+    LOCATION_MODES: LOCATION_MODES,
+    isWorldwidePlace: isWorldwidePlace,
+    normalizeLocationMode: normalizeLocationMode,
+    isRemoteJob: isRemoteJob,
+    filterByLocationMode: filterByLocationMode,
+    RELATED_TRADES: RELATED_TRADES,
+    relatedTermsFor: relatedTermsFor,
+    relatedScore: relatedScore,
+    relatedJobs: relatedJobs,
+    dedupeJobs: dedupeJobs,
     parseSkills: parseSkills,
     skillMatches: skillMatches,
     cleanCompanyQuery: cleanCompanyQuery,

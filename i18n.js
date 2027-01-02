@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.2 - UI translations (English, Tamil, Hindi, Urdu).
+// AJUA Careers AI V1.3 - UI translations (English, Tamil, Hindi, Urdu).
 // Keys are the English UI strings themselves: t("Search") returns the
 // translation for the chosen language, or the English text unchanged
 // when a translation is missing, so a raw key is never shown. Job and
@@ -1158,6 +1158,90 @@
   };
   Object.keys(EXTRA4).forEach(function (loc) {
     DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA4[loc]);
+  });
+  // V1.3 Worldwide + related work strings.
+  var EXTRA5 = {
+    ta: {
+          "Gulf": "Gulf",
+          "Worldwide": "உலகம் முழுவதும்",
+          "Location": "இடம்",
+          "Related: {term}": "தொடர்புடையது: {term}",
+          "Worldwide construction & MEP companies — official careers pages": "உலகக் கட்டுமான & MEP நிறுவனங்கள் — official careers பக்கங்கள்",
+          "Curated careers directory": "தேர்ந்த careers பட்டியல்",
+          "Curated links to big construction and MEP employers around the world. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "உலகம் முழுவதும் உள்ள பெரிய கட்டுமான, MEP நிறுவனங்களின் தேர்ந்த இணைப்புகள். இவை official careers பக்கங்கள், இங்கே live வேலைகள் அல்ல — நிறுவனப் பக்கத்தைத் திறந்து இப்போதைய வேலைகளைப் பார்த்து அங்கே விண்ணப்பியுங்கள்.",
+          "Related work below": "தொடர்புடைய வேலைகள் கீழே",
+          "Remote jobs ({n})": "Remote வேலைகள் ({n})",
+          "No related live jobs in other countries right now.": "இப்போது மற்ற நாடுகளில் தொடர்புடைய live வேலைகள் இல்லை.",
+          "Exact matches for '{term}' ({n})": "'{term}'-க்கான சரியான வேலைகள் ({n})",
+          "No exact matches for '{term}' right now — related work is below.": "இப்போது '{term}'-க்கு சரியான வேலைகள் இல்லை — தொடர்புடைய வேலைகள் கீழே உள்ளன.",
+          "Related work ({n})": "தொடர்புடைய வேலைகள் ({n})",
+          "Jobs in trades related to {term}: {terms}. Each card shows the related keyword that found it.": "{term}-க்கு தொடர்புடைய துறை வேலைகள்: {terms}. ஒவ்வொரு card-இலும் அதைக் கண்ட தொடர்புடைய சொல் உள்ளது.",
+          "No related work found right now.": "இப்போது தொடர்புடைய வேலைகள் இல்லை.",
+          "Real listings, updated by the sources. Exact matches for your keyword are shown first, then related work in neighbouring trades below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "உண்மையான பட்டியல்கள், மூலத் தளங்களால் புதுப்பிக்கப்படும். உங்கள் சொல்லுக்கான சரியான வேலைகள் முதலில், பிறகு பிரிப்புக் கோட்டுக்குக் கீழே அருகிலுள்ள துறைகளின் தொடர்புடைய வேலைகள். எல்லா நாடுகளுக்கும் Worldwide தேர்ந்தெடுங்கள், அல்லது ஒரு நாடு/நகரத்தை முதலில் பார்க்க அதை எழுதுங்கள். விண்ணப்பிக்க மூலத் தளத்தில் பட்டியல் திறக்கும்.",
+          "Country / city first, other countries below": "நாடு / நகரம் முதலில், மற்ற நாடுகள் கீழே",
+          "Exact place only": "அந்த இடம் மட்டும்",
+          "Country / city first, include remote below": "நாடு / நகரம் முதலில், remote கீழே",
+          "Country / city (for place choices)": "நாடு / நகரம் (இடத் தேர்வுக்கு)",
+          "from {n} live listing(s) matching “{query}” — exact type first, related trades included": "“{query}”-க்கான {n} live பட்டியல்களிலிருந்து — சரியான வகை முதலில், தொடர்புடைய துறைகளும் உண்டு",
+          "{n} from related work": "{n} தொடர்புடைய வேலையிலிருந்து",
+          "Same search, second source: companies named by live listings Worldwide for the chosen type and related trades.": "அதே தேடல், இரண்டாவது மூலம்: தேர்ந்த வகை, தொடர்புடைய துறைகளுக்கு உலகம் முழுவதும் live பட்டியல்களில் உள்ள நிறுவனங்கள்.",
+          "Same search, second source: companies named by live listings for the chosen type and country, with related trades included.": "அதே தேடல், இரண்டாவது மூலம்: தேர்ந்த வகை, நாட்டுக்கான live பட்டியல்களில் உள்ள நிறுவனங்கள், தொடர்புடைய துறைகளுடன்."
+    },
+    hi: {
+          "Gulf": "Gulf",
+          "Worldwide": "पूरी दुनिया",
+          "Location": "जगह",
+          "Related: {term}": "संबंधित: {term}",
+          "Worldwide construction & MEP companies — official careers pages": "दुनिया भर की निर्माण और MEP कंपनियाँ — official careers पेज",
+          "Curated careers directory": "चुनी हुई careers सूची",
+          "Curated links to big construction and MEP employers around the world. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "दुनिया भर की बड़ी निर्माण और MEP कंपनियों के चुने हुए लिंक। ये official careers पेज हैं, यहाँ live नौकरियाँ नहीं — कंपनी पेज खोलकर अभी की नौकरियाँ देखें और वहाँ आवेदन करें।",
+          "Related work below": "संबंधित काम नीचे",
+          "Remote jobs ({n})": "Remote नौकरियाँ ({n})",
+          "No related live jobs in other countries right now.": "अभी अन्य देशों में संबंधित live नौकरियाँ नहीं हैं।",
+          "Exact matches for '{term}' ({n})": "'{term}' के लिए सही नौकरियाँ ({n})",
+          "No exact matches for '{term}' right now — related work is below.": "अभी '{term}' के लिए सही नौकरियाँ नहीं हैं — संबंधित काम नीचे है।",
+          "Related work ({n})": "संबंधित काम ({n})",
+          "Jobs in trades related to {term}: {terms}. Each card shows the related keyword that found it.": "{term} से संबंधित क्षेत्रों की नौकरियाँ: {terms}। हर card पर वह संबंधित शब्द दिखता है जिससे वह मिला।",
+          "No related work found right now.": "अभी संबंधित काम नहीं मिला।",
+          "Real listings, updated by the sources. Exact matches for your keyword are shown first, then related work in neighbouring trades below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "असली सूची, स्रोतों द्वारा अपडेट होती है। आपके शब्द की सही नौकरियाँ पहले, फिर लाइन के नीचे पास के क्षेत्रों का संबंधित काम। सभी देशों के लिए Worldwide चुनें, या किसी देश/शहर को पहले देखने के लिए वह लिखें। आवेदन करने पर सूची स्रोत साइट पर खुलती है।",
+          "Country / city first, other countries below": "देश / शहर पहले, अन्य देश नीचे",
+          "Exact place only": "सिर्फ़ वही जगह",
+          "Country / city first, include remote below": "देश / शहर पहले, remote नीचे",
+          "Country / city (for place choices)": "देश / शहर (जगह चुनने के लिए)",
+          "from {n} live listing(s) matching “{query}” — exact type first, related trades included": "“{query}” की {n} live सूची से — सही प्रकार पहले, संबंधित क्षेत्र भी शामिल",
+          "{n} from related work": "{n} संबंधित काम से",
+          "Same search, second source: companies named by live listings Worldwide for the chosen type and related trades.": "वही खोज, दूसरा स्रोत: चुने प्रकार और संबंधित क्षेत्रों के लिए पूरी दुनिया की live सूची में आई कंपनियाँ।",
+          "Same search, second source: companies named by live listings for the chosen type and country, with related trades included.": "वही खोज, दूसरा स्रोत: चुने प्रकार और देश की live सूची में आई कंपनियाँ, संबंधित क्षेत्रों के साथ।"
+    },
+    ur: {
+          "Gulf": "Gulf",
+          "Worldwide": "پوری دنیا",
+          "Location": "جگہ",
+          "Related: {term}": "متعلقہ: {term}",
+          "Worldwide construction & MEP companies — official careers pages": "دنیا بھر کی تعمیرات اور MEP کمپنیاں — official careers صفحات",
+          "Curated careers directory": "منتخب careers فہرست",
+          "Curated links to big construction and MEP employers around the world. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "دنیا بھر کی بڑی تعمیرات اور MEP کمپنیوں کے منتخب لنک۔ یہ official careers صفحات ہیں، یہاں live نوکریاں نہیں — کمپنی صفحہ کھول کر موجودہ نوکریاں دیکھیں اور وہیں درخواست کریں۔",
+          "Related work below": "متعلقہ کام نیچے",
+          "Remote jobs ({n})": "Remote نوکریاں ({n})",
+          "No related live jobs in other countries right now.": "اس وقت دیگر ممالک میں متعلقہ live نوکریاں نہیں ہیں۔",
+          "Exact matches for '{term}' ({n})": "'{term}' کے لیے درست نوکریاں ({n})",
+          "No exact matches for '{term}' right now — related work is below.": "اس وقت '{term}' کے لیے درست نوکریاں نہیں ہیں — متعلقہ کام نیچے ہے۔",
+          "Related work ({n})": "متعلقہ کام ({n})",
+          "Jobs in trades related to {term}: {terms}. Each card shows the related keyword that found it.": "{term} سے متعلقہ شعبوں کی نوکریاں: {terms}۔ ہر card پر وہ متعلقہ لفظ دکھتا ہے جس سے وہ ملا۔",
+          "No related work found right now.": "اس وقت متعلقہ کام نہیں ملا۔",
+          "Real listings, updated by the sources. Exact matches for your keyword are shown first, then related work in neighbouring trades below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "اصل فہرست، ذرائع سے اپڈیٹ ہوتی ہے۔ آپ کے لفظ کی درست نوکریاں پہلے، پھر لائن کے نیچے قریبی شعبوں کا متعلقہ کام۔ تمام ممالک کے لیے Worldwide منتخب کریں، یا کسی ملک/شہر کو پہلے دیکھنے کے لیے وہ لکھیں۔ درخواست پر فہرست اصل سائٹ پر کھلتی ہے۔",
+          "Country / city first, other countries below": "ملک / شہر پہلے، دیگر ممالک نیچے",
+          "Exact place only": "صرف وہی جگہ",
+          "Country / city first, include remote below": "ملک / شہر پہلے، remote نیچے",
+          "Country / city (for place choices)": "ملک / شہر (جگہ کے انتخاب کے لیے)",
+          "from {n} live listing(s) matching “{query}” — exact type first, related trades included": "“{query}” کی {n} live فہرست سے — درست قسم پہلے، متعلقہ شعبے بھی شامل",
+          "{n} from related work": "{n} متعلقہ کام سے",
+          "Same search, second source: companies named by live listings Worldwide for the chosen type and related trades.": "وہی تلاش، دوسرا ذریعہ: منتخب قسم اور متعلقہ شعبوں کے لیے پوری دنیا کی live فہرست میں آئی کمپنیاں۔",
+          "Same search, second source: companies named by live listings for the chosen type and country, with related trades included.": "وہی تلاش، دوسرا ذریعہ: منتخب قسم اور ملک کی live فہرست میں آئی کمپنیاں، متعلقہ شعبوں کے ساتھ۔"
+    },
+  };
+  Object.keys(EXTRA5).forEach(function (loc) {
+    DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA5[loc]);
   });
   // English is the key language: identity dictionary built from keys.
   DICTS.en = {};

@@ -1,8 +1,8 @@
-/* AJUA Careers AI V1.2 — Tamil/Hindi/Urdu UI on the V1.0 final package. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.3 — Worldwide + related work, Tamil/Hindi/Urdu UI. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// V1.2 i18n: t() translates core UI strings (English key = fallback).
+// i18n: t() translates core UI strings (English key = fallback).
 const t=(text,vars)=>globalThis.AjuaI18n?globalThis.AjuaI18n.t(text,vars):text;
 const samples=[
  {id:'s1',title:'Mechanical / HVAC Draftsman',company:'Example Engineering',location:'Dubai, UAE',type:'Full-time',category:'MEP',workMode:'On-site',posted:'2026-12-22',status:'Example',desc:'Prepare HVAC shop drawings, ductwork layouts and coordination.',skills:['HVAC','AutoCAD','ductwork','shop drawings'],sample:true},
@@ -49,7 +49,8 @@ async function persistCloudApplications(items){
 // one panel - keyword relevance + optional country/city + source chips.
 // With a country/city, in-place jobs show first, related jobs from other
 // countries / remote below a clear divider.
-const liveJobs={query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false};
+const liveJobs={query:'',location:'',locationMode:'worldwide',status:'idle',items:[],exactItems:[],relatedItems:[],relatedTerms:[],error:'',notices:[],sourceFilter:'All',started:false,seq:0};
+let curatedTab=null; // 'gulf' | 'worldwide' | null (context default)
 const cloudProfileField=(cloudKey,localKey)=>(cloudWorkspace&&cloudWorkspace.profile&&cloudWorkspace.profile[cloudKey])||state.profile[localKey]||'';
 // V0.19 bring your own AI: user's own provider key stays encrypted on this
 // device (demo/byo-ai.js); built-in AJUA AI (Gemini gateway) is the default.
@@ -84,20 +85,35 @@ async function runAiText(kind,payload){
     :await client.resultsSummary(payload);
   return r.text||'';
 }
-async function searchLiveJobs(query,location){
-  liveJobs.query=query||'';liveJobs.location=(location||'').trim();liveJobs.started=true;
+async function searchLiveJobs(query,location,mode){
+  const L=window.AjuaLiveJobs;
+  liveJobs.query=query||'';
+  liveJobs.locationMode=L?L.normalizeLocationMode(mode,location)
+    :(String(location||'').trim()?'place':'worldwide');
+  liveJobs.location=liveJobs.locationMode==='worldwide'?'':(location||'').trim();
+  liveJobs.started=true;
+  const seq=++liveJobs.seq;
   liveJobs.status='loading';liveJobs.error='';liveJobs.notices=[];render();
   try{
-    const r=await window.AjuaLiveJobs.searchAll(liveJobs.query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{location:liveJobs.location});
-    liveJobs.items=r.items;liveJobs.notices=r.notices;liveJobs.status='done';
-  }catch(e){liveJobs.items=[];liveJobs.status='error';liveJobs.error=e.message||'Live job search failed.';}
+    const r=await L.searchAll(liveJobs.query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),
+      {location:liveJobs.location,locationMode:liveJobs.locationMode,includeRelated:true});
+    if(seq!==liveJobs.seq)return; // a newer search superseded this one
+    liveJobs.items=r.items;liveJobs.exactItems=r.exactItems;
+    liveJobs.relatedItems=r.relatedItems;liveJobs.relatedTerms=r.relatedTerms;
+    liveJobs.notices=r.notices;liveJobs.status='done';
+  }catch(e){
+    if(seq!==liveJobs.seq)return;
+    liveJobs.items=[];liveJobs.exactItems=[];liveJobs.relatedItems=[];
+    liveJobs.relatedTerms=[];liveJobs.status='error';
+    liveJobs.error=e.message||'Live job search failed.';
+  }
   if(page==='jobs')render();
 }
 // V0.20 Companies hiring now: aggregate the same live listings by
 // employer. Only companies named by a real listing are shown; contacts
 // are never invented. seq guards against stale async responses.
-const liveCompanies={query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false,seq:0};
-async function searchLiveCompanies(rawQuery,location){
+const liveCompanies={query:'',status:'idle',companies:[],listings:0,relatedListings:0,error:'',notices:[],started:false,seq:0};
+async function searchLiveCompanies(rawQuery,location,worldwide){
   const L=window.AjuaLiveJobs;
   const query=L?L.cleanCompanyQuery(rawQuery):String(rawQuery||'').trim();
   liveCompanies.started=true;
@@ -112,9 +128,11 @@ async function searchLiveCompanies(rawQuery,location){
   liveCompanies.query=query;liveCompanies.status='loading';liveCompanies.error='';liveCompanies.notices=[];
   if(page==='companies')render();
   try{
-    const r=await L.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),{location:location||''});
+    const r=await L.searchAll(query,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),
+      {location:worldwide?'':(location||''),worldwide:!!worldwide,includeRelated:true});
     if(seq!==liveCompanies.seq)return; // a newer search superseded this one
     liveCompanies.listings=r.items.length;
+    liveCompanies.relatedListings=r.relatedItems.length;
     liveCompanies.companies=L.aggregateCompanies(r.items);
     liveCompanies.notices=r.notices;liveCompanies.status='done';
   }catch(e){
@@ -141,7 +159,7 @@ async function searchDirectoryCompanies(){
   // Hiring-now section runs from the same form: category keyword (or the
   // typed keyword) + country as location filter where feasible.
   const hiringKeyword=(dirSearch.keyword||cat.keyword||'').trim();
-  if(hiringKeyword)searchLiveCompanies(hiringKeyword,dirSearch.worldwide?'':dirSearch.country);
+  if(hiringKeyword)searchLiveCompanies(hiringKeyword,dirSearch.country,dirSearch.worldwide);
   try{
     const r=await D.searchCompanies({categoryId:dirSearch.category,country:dirSearch.country,
       worldwide:dirSearch.worldwide,keyword:dirSearch.keyword});
@@ -191,7 +209,8 @@ function liveJobCard(j){
   const skillTag=skillHits.length?'<span class="tag green">'+esc(t('Skill keyword match'))+': '+esc(skillHits.join(', '))+'</span>':'';
   const scam=window.AjuaLiveJobs&&window.AjuaLiveJobs.scamCheck?window.AjuaLiveJobs.scamCheck(j):{level:'none'};
   const scamTag=scam.level==='none'?'':'<button type="button" class="tag scam-tag scam-'+scam.level+'" data-scam-check="'+esc(j.id)+'">⚠ '+esc(t(scam.level==='high'?'Warning signs found':'Check carefully'))+'</button>';
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+skillTag+scamTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
+  const relatedTag=j.relatedTerm?'<span class="tag related-tag">'+esc(t('Related: {term}',{term:j.relatedTerm}))+'</span>':'';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+relatedTag+skillTag+scamTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
 }
 function cloudSavedSection(){
   if(cloudData.status==='error')return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2>'+notice(cloudData.error)+'</section>';
@@ -216,7 +235,7 @@ function maybeAutoSearchLiveJobs(){
   if(!cloudWorkspace&&!state.profile.title)return;
   liveJobs.started=true;
   if(!liveJobs.query)liveJobs.query=cloudProfileField('jobTitle','title');
-  queueMicrotask(()=>{if(workspace==='cloud')searchLiveJobs(liveJobs.query,liveJobs.location);});
+  queueMicrotask(()=>{if(workspace==='cloud')searchLiveJobs(liveJobs.query,liveJobs.location,liveJobs.locationMode);});
 }
 function askAiSection(){
   const sug=askAi.suggestions;
@@ -258,44 +277,105 @@ function safetyModal(job){
 function isGulfPlace(place){
   return /\b(dubai|uae|emirates|abu dhabi|sharjah|qatar|doha|saudi|riyadh|jeddah|kuwait|oman|muscat|bahrain|gulf)\b/i.test(String(place||''));
 }
-function curatedGulfSection(){
-  const D=window.AjuaCompanies||globalThis.AjuaCompanies;
-  const list=(D&&D.CURATED_GULF)||[];
-  if(!list.length)return '';
-  const cards=list.map(c=>'<article class="panel compact-panel curated-card"><h3>'+esc(c.name)+'</h3>'
+function curatedCards(list){
+  return list.map(c=>'<article class="panel compact-panel curated-card"><h3>'+esc(c.name)+'</h3>'
     +'<p class="muted">'+esc(c.city)+', '+esc(c.country)+' · '+esc(t(c.type))+'</p>'
     +'<div class="actions"><a class="btn secondary" href="'+esc(c.careersUrl)+'" target="_blank" rel="noopener noreferrer">'
     +esc(t(c.linkKind==='careers'?'Official careers page':'Official website'))+'</a></div></article>').join('');
-  return '<section class="panel"><h2>'+esc(t('Gulf construction & MEP companies — official careers pages'))+'</h2>'
-    +'<p class="muted">'+esc(t('Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.'))+'</p>'
-    +'<div class="company-grid live-company-grid">'+cards+'</div>'
+}
+// V1.3: curated official careers pages with Gulf / Worldwide tabs.
+// Default tab follows context (Worldwide search -> Worldwide tab);
+// both directories stay one tap away.
+function curatedDirectorySection(defaultTab){
+  const D=window.AjuaCompanies||globalThis.AjuaCompanies;
+  const gulf=(D&&D.CURATED_GULF)||[],world=(D&&D.CURATED_WORLDWIDE)||[];
+  if(!gulf.length&&!world.length)return '';
+  const tab=curatedTab||defaultTab||'gulf';
+  const isWorld=tab==='worldwide'&&world.length;
+  const list=isWorld?world:gulf;
+  const tabBtn=(id,label)=>'<button type="button" class="btn '+((isWorld?'worldwide':'gulf')===id?'':'secondary')
+    +'" data-curated-tab="'+id+'" aria-pressed="'+((isWorld?'worldwide':'gulf')===id)+'">'+esc(t(label))+'</button>';
+  return '<section class="panel"><h2>'+esc(t(isWorld
+      ?'Worldwide construction & MEP companies — official careers pages'
+      :'Gulf construction & MEP companies — official careers pages'))+'</h2>'
+    +'<div class="actions" role="group" aria-label="'+esc(t('Curated careers directory'))+'">'
+    +tabBtn('gulf','Gulf')+tabBtn('worldwide','Worldwide')+'</div>'
+    +'<p class="muted">'+esc(t(isWorld
+      ?'Curated links to big construction and MEP employers around the world. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.'
+      :'Curated links to big Gulf employers. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.'))+'</p>'
+    +'<div class="company-grid live-company-grid">'+curatedCards(list)+'</div>'
     +'<div class="actions">'+nav('companies','Search companies by type and country','secondary')+'</div></section>';
+}
+function curatedGulfSection(){return curatedDirectorySection('gulf');}
+function liveGroupHtml(items,place,mode){
+  // Location subgroups inside one exact/related group.
+  const L=window.AjuaLiveJobs;
+  if(mode==='worldwide'||!place){
+    return items.length?'<div class="jobs">'+items.map(liveJobCard).join('')+'</div>':'';
+  }
+  const groups=L.filterByLocationMode(items,place,mode);
+  let html='<div class="section-head live-group-head"><h3>'+esc(t('Jobs in {place} ({n})',{place,n:groups.local.length}))+'</h3></div>'
+    +(groups.local.length?'<div class="jobs">'+groups.local.map(liveJobCard).join('')+'</div>'
+      :'<div class="empty">'+esc(t('No live jobs in {place} right now from our sources.',{place}))+'</div>');
+  if(mode!=='exact'){
+    html+='<div class="live-location-divider" role="separator" aria-label="'+esc(t('Other countries / remote below'))+'"><span>'+esc(t('Other countries / remote below'))+'</span></div>'
+      +'<div class="section-head live-group-head"><h3>'+esc(t(mode==='remote'
+        ?'Remote jobs ({n})':'Related jobs in other countries / remote ({n})',{n:groups.related.length}))+'</h3></div>'
+      +(groups.related.length?'<div class="jobs">'+groups.related.map(liveJobCard).join('')+'</div>'
+        :'<div class="empty">'+esc(t('No related live jobs in other countries right now.'))+'</div>');
+  }
+  return html;
 }
 function liveJobsSection(){
   const chips=['All','Remotive','Arbeitnow','Jobicy'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
+  const bySource=items=>liveJobs.sourceFilter==='All'?items:items.filter(j=>(j.source||'Remotive')===liveJobs.sourceFilter);
   let body='';
   if(liveJobs.status==='loading')body='<div class="empty">'+esc(t('Loading live jobs…'))+'</div>';
   else if(liveJobs.status==='error')body='<div class="empty">'+esc(liveJobs.error)+'</div>';
   else if(liveJobs.status==='done'){
-    const items=liveJobs.sourceFilter==='All'?liveJobs.items:liveJobs.items.filter(j=>(j.source||'Remotive')===liveJobs.sourceFilter);
-    if(items.length&&liveJobs.location){
-      const groups=window.AjuaLiveJobs.groupJobsByLocation(items,liveJobs.location);
-      body='<div class="section-head live-group-head"><h2>'+esc(t('Jobs in {place} ({n})',{place:liveJobs.location,n:groups.local.length}))+'</h2></div>'
-        +(groups.local.length?'<div class="jobs">'+groups.local.map(liveJobCard).join('')+'</div>':'<div class="empty">'+esc(t('No live jobs in {place} right now from our sources.',{place:liveJobs.location}))+'</div>')
-        +'<div class="live-location-divider" role="separator" aria-label="'+esc(t('Other countries / remote below'))+'"><span>'+esc(t('Other countries / remote below'))+'</span></div>'
-        +'<div class="section-head live-group-head"><h2>'+esc(t('Related jobs in other countries / remote ({n})',{n:groups.related.length}))+'</h2></div>'
-        +(groups.related.length?'<div class="jobs">'+groups.related.map(liveJobCard).join('')+'</div>':'<div class="empty">'+esc(t('No related live jobs in other countries right now.'))+'</div>');
+    const exact=bySource(liveJobs.exactItems||[]);
+    const related=bySource(liveJobs.relatedItems||[]);
+    const mode=liveJobs.locationMode||'worldwide';
+    if(exact.length||related.length){
+      body='<div class="section-head"><h2>'+esc(t("Exact matches for '{term}' ({n})",{term:liveJobs.query||'—',n:exact.length}))+'</h2>'
+        +(mode==='worldwide'?'<span class="tag">'+esc(t('Worldwide (all countries)'))+'</span>':'')+'</div>'
+        +(exact.length?liveGroupHtml(exact,liveJobs.location,mode)
+          :'<div class="empty">'+esc(t("No exact matches for '{term}' right now — related work is below.",{term:liveJobs.query}))+'</div>');
+      if(related.length||(liveJobs.relatedTerms||[]).length){
+        body+='<div class="live-location-divider related-divider" role="separator" aria-label="'+esc(t('Related work below'))+'"><span>'+esc(t('Related work below'))+'</span></div>'
+          +'<div class="section-head"><h2>'+esc(t('Related work ({n})',{n:related.length}))+'</h2></div>'
+          +'<p class="muted">'+esc(t('Jobs in trades related to {term}: {terms}. Each card shows the related keyword that found it.',{term:liveJobs.query,terms:(liveJobs.relatedTerms||[]).join(', ')}))+'</p>'
+          +(related.length?liveGroupHtml(related,liveJobs.location,mode)
+            :'<div class="empty">'+esc(t('No related work found right now.'))+'</div>');
+      }
     }
-    else if(items.length)body='<div class="section-head"><h2>'+esc(t('{n} live result(s)',{n:items.length}))+'</h2></div><div class="jobs">'+items.map(liveJobCard).join('')+'</div>';
-    else if(liveJobs.items.length)body='<div class="empty">No '+esc(liveJobs.sourceFilter)+' jobs in these results. Try the All filter.</div>';
-    else body='<div class="empty">No matching live jobs'+(liveJobs.query?' for \''+esc(liveJobs.query)+'\'':'')+' right now.'+(liveJobs.location?' No live jobs in '+esc(liveJobs.location)+' right now from our sources, and no related jobs elsewhere either.':'')+' Try a broader keyword (e.g. engineer, designer, AutoCAD) or check again later \u2014 new listings arrive daily.</div>';
+    else if(liveJobs.items.length)body='<div class="empty">'+esc(t('No {source} jobs in these results. Try the All filter.',{source:liveJobs.sourceFilter}))+'</div>';
+    else body='<div class="empty">'+esc(t("No matching live jobs for '{term}' right now.",{term:liveJobs.query||'—'}))
+      +' '+esc(t('Try a broader keyword (e.g. engineer, designer, AutoCAD) or check again later — new listings arrive daily.'))+'</div>';
   }
   else body='<div class="empty">'+esc(t('Search live jobs from around the world.'))+'</div>';
   const notices=liveJobs.notices&&liveJobs.notices.length?notice(liveJobs.notices.join(' ')):'';
-  const gulfThin=liveJobs.status==='done'&&isGulfPlace(liveJobs.location)
-    &&window.AjuaLiveJobs.groupJobsByLocation(liveJobs.items,liveJobs.location).local.length<3;
+  const L=window.AjuaLiveJobs;
+  const localExact=liveJobs.location&&L
+    ?L.filterByLocationMode(liveJobs.exactItems||[],liveJobs.location,liveJobs.locationMode).local.length:0;
+  const gulfThin=liveJobs.status==='done'&&isGulfPlace(liveJobs.location)&&localExact<3;
+  const worldwideThin=liveJobs.status==='done'&&liveJobs.locationMode==='worldwide'
+    &&(liveJobs.exactItems||[]).length+(liveJobs.relatedItems||[]).length<3;
+  const modeOptions=[['worldwide','Worldwide (all countries)'],
+    ['place','Country / city first, other countries below'],
+    ['exact','Exact place only'],
+    ['remote','Country / city first, include remote below']];
   return '<div class="notice safety-banner">🛡 '+esc(t('Stay safe: never pay money for a job.'))+' <button type="button" class="linkbtn" data-safety="1">'+esc(t('How to check a job'))+'</button></div>'
-    +'<section class="panel"><h2>'+esc(t('Live jobs'))+'</h2><p class="muted">'+esc(t('Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, jobs in that place are shown first, then related jobs in other countries / remote below a divider. Applying opens the listing on the source site.'))+'</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div><p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'+(gulfThin?curatedGulfSection():'');
+    +'<section class="panel"><h2>'+esc(t('Live jobs'))+'</h2><p class="muted">'+esc(t('Real listings, updated by the sources. Exact matches for your keyword are shown first, then related work in neighbouring trades below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.'))+'</p>'
+    +'<form id="livejobsform" class="toolbar live-jobs-form">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)
+    +select('liveLocationMode','Location',modeOptions,liveJobs.locationMode||'worldwide')
+    +field('liveLocation','Country / city (for place choices)',liveJobs.location)
+    +submit('Search live jobs')+'</form>'
+    +'<div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div>'
+    +'<p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'
+    +notices+body
+    +'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'
+    +(gulfThin?curatedDirectorySection('gulf'):worldwideThin?curatedDirectorySection('worldwide'):'');
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
@@ -337,9 +417,9 @@ function switchWorkspace(id){
   vault=id==='guest'?null:AjuaVault.forWorkspace(id);cvFiles=[];cvPrimary=null;
   if($('#modal').open)$('#modal').close();
   Object.assign(filters,{query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true});
-  Object.assign(liveJobs,{query:'',location:'',status:'idle',items:[],error:'',notices:[],sourceFilter:'All',started:false});
+  Object.assign(liveJobs,{query:'',location:'',locationMode:'worldwide',status:'idle',items:[],exactItems:[],relatedItems:[],relatedTerms:[],error:'',notices:[],sourceFilter:'All',started:false});liveJobs.seq++;curatedTab=null;
   Object.assign(askAi,{text:'',status:'idle',suggestions:null,error:''});
-  Object.assign(liveCompanies,{query:'',status:'idle',companies:[],listings:0,error:'',notices:[],started:false});liveCompanies.seq++;
+  Object.assign(liveCompanies,{query:'',status:'idle',companies:[],listings:0,relatedListings:0,error:'',notices:[],started:false});liveCompanies.seq++;
   Object.assign(dirSearch,{status:'idle',companies:[],total:0,error:'',label:''});dirSearch.seq++;
   go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
 }
@@ -512,7 +592,11 @@ function companiesPage(){
   let hireBody='';
   if(lc.status==='loading')hireBody='<div class="empty">'+esc(t('Checking live listings…'))+'</div>';
   else if(lc.status==='error')hireBody='<div class="empty">'+esc(lc.error)+'</div>';
-  else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+esc(t('{n} companies hiring now',{n:lc.companies.length}))+'</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
+  else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+esc(t('{n} companies hiring now',{n:lc.companies.length}))+'</h2>'
+    +(ds.worldwide?'<span class="tag">'+esc(t('Worldwide (all countries)'))+'</span>':'')
+    +'<span class="muted">'+esc(t('from {n} live listing(s) matching “{query}” — exact type first, related trades included',{n:lc.listings,query:lc.query}))
+    +(lc.relatedListings?' · '+esc(t('{n} from related work',{n:lc.relatedListings})):'')+'</span></div>'
+    +'<div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
   else if(lc.status==='done')hireBody='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d in live listings right now. Remotive, Arbeitnow and Jobicy are remote- and Europe-heavy, so Gulf / MEP hiring may be few.</div>';
   else hireBody='<div class="empty">'+esc(t('Press Search above and hiring companies for that type will also appear here.'))+'</div>';
   const notices=lc.notices&&lc.notices.length?notice(lc.notices.join(' ')):'';
@@ -520,10 +604,12 @@ function companiesPage(){
     +'<section class="panel"><h2>'+esc(t('Find companies'))+'</h2>'+guidedCompanyForm()+dirBody
     +'<p class="muted">Company data \u00a9 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL), via the Overpass API. Only published contacts are shown.</p></section>'
     +'<section class="panel"><h2>'+esc(t('Companies hiring now (from live listings)'))+'</h2>'
-    +'<p class="muted">Same search, second source: companies named by live Remotive / Arbeitnow / Jobicy listings for the chosen type'+(ds.worldwide?'':' and country')+'.</p>'
+    +'<p class="muted">'+esc(t(ds.worldwide
+      ?'Same search, second source: companies named by live listings Worldwide for the chosen type and related trades.'
+      :'Same search, second source: companies named by live listings for the chosen type and country, with related trades included.'))+'</p>'
     +notices+hireBody
     +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'
-    +curatedGulfSection()+savedCompaniesSection(true);
+    +curatedDirectorySection(ds.worldwide?'worldwide':'gulf')+savedCompaniesSection(true);
 }
 function applicationsPage(){
   if(workspace==='cloud')return heading('Applications','Track applications you submit on source sites. Synced to your cloud workspace.')+cloudApplicationsSection()+(state.applications.length?'<section class="panel"><h2>Local draft records</h2><p class="muted">Older device-only drafts. Nothing is sent from here.</p></section>':'');
@@ -904,12 +990,14 @@ async function handleClick(e){
     }catch(err){toast(err.message||'Action failed.');}
     return;
   }
+  const curatedBtn=e.target.closest('[data-curated-tab]');
+  if(curatedBtn&&curatedBtn.dataset.curatedTab){curatedTab=curatedBtn.dataset.curatedTab;render();return;}
   const companyBtn=e.target.closest('[data-company-jobs],[data-company-suggest]');
   if(companyBtn&&companyBtn.dataset.companySuggest){await searchLiveCompanies(companyBtn.dataset.companySuggest);return;}
   if(companyBtn&&companyBtn.dataset.companyJobs){
     const name=companyBtn.dataset.companyJobs;
     liveJobs.started=true;go('jobs');
-    await searchLiveJobs(name,'');
+    await searchLiveJobs(name,'','worldwide');
     return;
   }
   const cloudBtn=e.target.closest('[data-revoke-device],[data-cloud-signout],[data-sync-primary],[data-ai-draft],[data-explain-live],[data-save-live],[data-remove-saved-live],[data-track-live],[data-track-saved],[data-add-cloud-app],[data-edit-cloud-app],[data-delete-cloud-app],[data-export-cloud],[data-byo-use],[data-byo-test],[data-byo-remove],[data-ask-keyword],[data-ask-location],[data-ai-summary]');
@@ -943,7 +1031,8 @@ async function handleClick(e){
       }
       if(cloudBtn.dataset.askKeyword||cloudBtn.dataset.askLocation){
         await searchLiveJobs(cloudBtn.dataset.askKeyword||liveJobs.query,
-          cloudBtn.dataset.askLocation||liveJobs.location);
+          cloudBtn.dataset.askLocation||liveJobs.location,
+          cloudBtn.dataset.askLocation?'place':liveJobs.locationMode);
         return;
       }
       if(cloudBtn.dataset.aiSummary){
@@ -1110,7 +1199,7 @@ async function handleSubmit(e){
       if(page==='jobs')render();
       return;
     }
-    if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'');return;}
+    if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'',v.liveLocationMode||'worldwide');return;}
     if(id==='guidedcompanysearch'){
       dirSearch.category=v.dirCategory||'mep';
       dirSearch.keyword=(v.dirKeyword||'').trim();

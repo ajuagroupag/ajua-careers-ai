@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.2 - Guided company directory search.
+// AJUA Careers AI V1.3 - Guided company directory search.
 // Source: OpenStreetMap via the Overpass API (free, no key).
 // Owner flow: 1) What type of company? (construction-related first)
 //             2) Which country? (typed name, or Worldwide)
@@ -471,6 +471,53 @@
       careersUrl: "https://www.laingorourke.com/careers", linkKind: "careers", verified: true },
   ];
 
+  // --- Curated Worldwide construction & MEP employers (V1.3) ---
+  // Owner request: "not only Gulf - bring a Worldwide option too".
+  // Official careers pages only, each URL verified 2027-01-02 against
+  // the employer's own site (evidence in V130_NOTES.md). Curated links,
+  // NOT live vacancies and NOT contacts: no emails are listed here.
+  // Balfour Beatty prints its careers URL without a scheme on its own
+  // site; https:// is added here so the link opens. WSP/Carrier URLs
+  // keep the locale path exactly as their official sites returned it.
+  var CURATED_WORLDWIDE = [
+    { name: "Bechtel", city: "Reston", country: "United States", type: "Construction",
+      careersUrl: "https://jobs.bechtel.com/us/en/search", linkKind: "careers", verified: true },
+    { name: "AECOM", city: "Dallas", country: "United States", type: "Engineering consultancy",
+      careersUrl: "https://aecom.com/Careers/", linkKind: "careers", verified: true },
+    { name: "Jacobs", city: "Dallas", country: "United States", type: "Engineering consultancy",
+      careersUrl: "https://careers.jacobs.com/", linkKind: "careers", verified: true },
+    { name: "WSP", city: "Montreal", country: "Canada", type: "Engineering consultancy",
+      careersUrl: "https://www.wsp.com/en-id/careers/join-our-team", linkKind: "careers", verified: true },
+    { name: "Arup", city: "London", country: "United Kingdom", type: "Engineering consultancy",
+      careersUrl: "https://www.arup.com/careers/", linkKind: "careers", verified: true },
+    { name: "Turner Construction", city: "New York", country: "United States", type: "Construction",
+      careersUrl: "https://www.turnerconstruction.com/careers/experienced-professionals", linkKind: "careers", verified: true },
+    { name: "Skanska", city: "Stockholm", country: "Sweden", type: "Construction",
+      careersUrl: "https://www.skanska.com/group/en/careers/open-positions", linkKind: "careers", verified: true },
+    { name: "VINCI", city: "Nanterre", country: "France", type: "Construction",
+      careersUrl: "https://www.vinci.com/en/join-us/your-career-vinci", linkKind: "careers", verified: true },
+    { name: "STRABAG", city: "Vienna", country: "Austria", type: "Construction",
+      careersUrl: "https://karriere.strabag.com/int/your-career-entry/direct-entry", linkKind: "careers", verified: true },
+    { name: "HOCHTIEF", city: "Essen", country: "Germany", type: "Construction",
+      careersUrl: "https://www.hochtief.com/careers", linkKind: "careers", verified: true },
+    { name: "Balfour Beatty", city: "London", country: "United Kingdom", type: "Construction",
+      careersUrl: "https://www.balfourbeatty.com/careers", linkKind: "careers", verified: true },
+    { name: "Webuild", city: "Milan", country: "Italy", type: "Civil",
+      careersUrl: "https://jobs.webuildgroup.com/search/", linkKind: "careers", verified: true },
+    { name: "Multiplex", city: "Sydney", country: "Australia", type: "Construction",
+      careersUrl: "https://www.multiplex.global/careers/", linkKind: "careers", verified: true },
+    { name: "Lendlease", city: "Sydney", country: "Australia", type: "Construction",
+      careersUrl: "https://lendlease.wd3.myworkdayjobs.com/lendleasecareers", linkKind: "careers", verified: true },
+    { name: "Johnson Controls", city: "Cork", country: "Ireland", type: "MEP",
+      careersUrl: "https://jobs.johnsoncontrols.com/about-us", linkKind: "careers", verified: true },
+    { name: "Carrier", city: "Palm Beach Gardens", country: "United States", type: "MEP",
+      careersUrl: "https://www.carrier.com/commercial/en/us/careers/", linkKind: "careers", verified: true },
+    { name: "Trane Technologies", city: "Swords", country: "Ireland", type: "MEP",
+      careersUrl: "https://careers.tranetechnologies.com/global/en/search-results", linkKind: "careers", verified: true },
+    { name: "ACS Group", city: "Madrid", country: "Spain", type: "Construction",
+      careersUrl: "https://www.grupoacs.com/en/about-acs/join-acs-group", linkKind: "careers", verified: true },
+  ];
+
   var api = {
     OVERPASS_URL: OVERPASS_URL,
     CATEGORIES: CATEGORIES,
@@ -487,6 +534,7 @@
     processElements: processElements,
     searchCompanies: searchCompanies,
     CURATED_GULF: CURATED_GULF,
+    CURATED_WORLDWIDE: CURATED_WORLDWIDE,
   };
   global.AjuaCompanies = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
