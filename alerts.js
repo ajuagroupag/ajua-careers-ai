@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.6 - Saved job searches / job alerts (pure module).
+// AJUA Careers AI V1.7 - Saved job searches / job alerts (pure module).
 // No network, no DOM, no auto-send: this module only stores saved
 // searches, diffs a fresh result list against what was already seen,
 // and builds notification text / share links for the UI to use.

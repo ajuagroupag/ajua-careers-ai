@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.6 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// AJUA Careers AI V1.7 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
 // V1.5 expands related work beyond construction to all major job
 // families (healthcare, driving, teaching, sales, software, admin,
 // hospitality, security, cleaning, warehouse and more), so every kind
@@ -430,13 +430,33 @@
     "logistics": ["warehouse", "supply chain", "freight", "driver", "forklift"],
     "education": ["teacher", "tutor", "instructor", "lecturer", "teaching assistant"],
     "finance": ["accountant", "banking", "audit", "accounts", "payroll"],
-    "quantity surveyor": ["qs", "estimation", "cost engineer", "civil"],
-    "site engineer": ["civil", "construction", "supervisor", "structural"],
-    "safety": ["hse", "safety officer", "construction"],
-    "hse": ["safety", "safety officer", "construction"],
+    "quantity surveyor": ["qs", "estimation", "cost engineer", "estimator", "tendering", "boq", "civil"],
+    "site engineer": ["civil", "construction", "supervisor", "structural", "site supervisor"],
+    "safety": ["hse", "safety officer", "hse officer", "construction"],
+    "hse": ["safety", "safety officer", "hse officer", "construction"],
     "autocad": ["cad", "draftsman", "draughtsman", "revit"],
     "revit": ["bim", "autocad", "draftsman", "architect"],
-    "bim": ["revit", "autocad", "draftsman", "mep"],
+    "bim": ["revit", "bim modeller", "bim modeler", "autocad", "draftsman", "mep"],
+    // V1.7: construction roles the owner asked for (QS, QA/QC, HSE, site
+    // engineer, foreman, BIM, land surveyor, estimator, procurement).
+    // Terms stay specific job titles/phrases for strict related matching.
+    "qs": ["quantity surveyor", "estimation", "cost engineer", "estimator"],
+    "estimator": ["estimation", "quantity surveyor", "tendering", "cost engineer"],
+    "estimation": ["estimator", "quantity surveyor", "cost engineer"],
+    "tendering": ["estimator", "quantity surveyor", "procurement"],
+    "qa qc": ["quality control", "quality assurance", "qc inspector", "qa engineer"],
+    "quality control": ["qa qc", "qc inspector", "quality assurance"],
+    "qc inspector": ["qa qc", "quality control", "quality assurance"],
+    "safety officer": ["hse", "hse officer", "safety"],
+    "foreman": ["supervisor", "site supervisor", "chargehand"],
+    "supervisor": ["foreman", "site supervisor"],
+    "bim modeller": ["bim", "revit", "draftsman"],
+    "bim modeler": ["bim", "revit", "draftsman"],
+    "land surveyor": ["site surveyor", "total station", "surveyor"],
+    "site surveyor": ["land surveyor", "total station", "surveyor"],
+    "procurement": ["purchase", "purchasing", "buyer", "supply chain", "materials"],
+    "purchase": ["procurement", "purchasing", "buyer"],
+    "buyer": ["procurement", "purchasing", "purchase"],
     // V1.5: all other job families. Terms stay specific (job titles or
     // clear phrases) because related matching is title/category/company
     // word-start only; generic words like "support" or "data" alone
