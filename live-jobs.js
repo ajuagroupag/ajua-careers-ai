@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.5 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// AJUA Careers AI V1.6 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
 // V1.5 expands related work beyond construction to all major job
 // families (healthcare, driving, teaching, sales, software, admin,
 // hospitality, security, cleaning, warehouse and more), so every kind

@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.5 - Guided company directory search.
+// AJUA Careers AI V1.6 - Guided company directory search.
 // V1.5 adds a curated "Worldwide — other sectors" careers directory
 // (healthcare, logistics, retail, hospitality, IT, food service) so
 // the curated links are not construction-only.
@@ -538,7 +538,7 @@
       careersUrl: "https://www.grupoacs.com/en/about-acs/join-acs-group", linkKind: "careers", verified: true },
   ];
 
-  // --- Curated Worldwide employers, other sectors (V1.5) ---
+  // --- Curated Worldwide employers, other sectors (V1.6) ---
   // Owner request: expand for all jobs, not construction only.
   // Official careers pages only, each URL copied verbatim from
   // official-site search evidence verified 2027-01-02 (evidence and

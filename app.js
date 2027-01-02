@@ -1,4 +1,4 @@
-/* AJUA Careers AI V1.5 — all job types: related work, interview categories and curated careers for every sector, not construction only. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.6 — all job types: related work, interview categories and curated careers for every sector, not construction only. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

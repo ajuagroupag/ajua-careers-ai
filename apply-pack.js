@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.5 - One-tap apply pack (pure module, no DOM, no network).
+// AJUA Careers AI V1.6 - One-tap apply pack (pure module, no DOM, no network).
 //
 // Builds a ready-to-send job application pack from facts the user supplied:
 // a short application email, a fuller cover letter, a pre-send checklist,

@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.5 - UI translations (English, Tamil, Hindi, Urdu).
+// AJUA Careers AI V1.6 - UI translations (English, Tamil, Hindi, Urdu).
 // Keys are the English UI strings themselves: t("Search") returns the
 // translation for the chosen language, or the English text unchanged
 // when a translation is missing, so a raw key is never shown. Job and

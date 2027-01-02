@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.5 - Interview preparation question bank.
+// AJUA Careers AI V1.6 - Interview preparation question bank.
 // V1.5 adds categories for all major job families (healthcare, driver,
 // teacher, sales, software, admin, hospitality, security/cleaning,
 // warehouse, customer service) beside the construction trades.
