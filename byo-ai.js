@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.4 - Bring your own AI (BYO) provider keys.
+// AJUA Careers AI V1.5 - Bring your own AI (BYO) provider keys.
 //
 // Security model (read before changing):
 // - The user's OWN provider API key (Gemini / OpenAI / Claude) is stored

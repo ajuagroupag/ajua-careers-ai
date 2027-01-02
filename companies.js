@@ -1,4 +1,7 @@
-// AJUA Careers AI V1.4 - Guided company directory search.
+// AJUA Careers AI V1.5 - Guided company directory search.
+// V1.5 adds a curated "Worldwide — other sectors" careers directory
+// (healthcare, logistics, retail, hospitality, IT, food service) so
+// the curated links are not construction-only.
 // Source: OpenStreetMap via the Overpass API (free, no key).
 // Owner flow: 1) What type of company? (construction-related first)
 //             2) Which country? (typed name, or Worldwide)
@@ -143,6 +146,23 @@
       selectors: [
         { tag: "office", valueRegex: "financial|bank|insurance" },
         { tag: "amenity", value: "bank" },
+      ] },
+    { id: "security", label: "Security", group: "Other industries",
+      keyword: "security guard",
+      selectors: [
+        { nameRegex: "security", requireTag: "office" },
+      ] },
+    { id: "cleaning", label: "Cleaning / Facilities", group: "Other industries",
+      keyword: "cleaner",
+      selectors: [
+        { nameRegex: "cleaning|facility management|facilities management", requireTag: "office" },
+        { tag: "shop", value: "laundry" },
+      ] },
+    { id: "beauty", label: "Beauty / Salon", group: "Other industries",
+      keyword: "salon",
+      selectors: [
+        { tag: "shop", valueRegex: "hairdresser|beauty" },
+        { nameRegex: "salon|beauty", requireTag: "office" },
       ] },
     { id: "other", label: "Other (type a keyword)", group: "Other industries",
       keyword: "",
@@ -518,6 +538,54 @@
       careersUrl: "https://www.grupoacs.com/en/about-acs/join-acs-group", linkKind: "careers", verified: true },
   ];
 
+  // --- Curated Worldwide employers, other sectors (V1.5) ---
+  // Owner request: expand for all jobs, not construction only.
+  // Official careers pages only, each URL copied verbatim from
+  // official-site search evidence verified 2027-01-02 (evidence and
+  // caveats in V150_NOTES.md; some URLs keep the tracking/pagination
+  // parameters the official site returned, rather than guessing a
+  // cleaned form). Curated links, NOT live vacancies and NOT
+  // contacts: no emails are listed here. UPS and Google were dropped
+  // because no clean official careers URL could be verified.
+  var CURATED_OTHER = [
+    { name: "Mayo Clinic", city: "Rochester", country: "United States", type: "Healthcare",
+      careersUrl: "https://jobs.mayoclinic.org/search-jobs/OnDemand", linkKind: "careers", verified: true },
+    { name: "Cleveland Clinic", city: "Cleveland", country: "United States", type: "Healthcare",
+      careersUrl: "https://jobs.clevelandclinic.org/", linkKind: "careers", verified: true },
+    { name: "NHS (NHS Jobs)", city: "London", country: "United Kingdom", type: "Healthcare",
+      careersUrl: "https://www.jobs.nhs.uk/candidate/search", linkKind: "careers", verified: true },
+    { name: "DHL Group", city: "Bonn", country: "Germany", type: "Logistics",
+      careersUrl: "https://careers.dhl.com/global/en/join-our-team", linkKind: "careers", verified: true },
+    { name: "FedEx", city: "Memphis", country: "United States", type: "Logistics",
+      careersUrl: "https://careers.fedex.com/jobs?sort_by=title", linkKind: "careers", verified: true },
+    { name: "Maersk", city: "Copenhagen", country: "Denmark", type: "Logistics",
+      careersUrl: "https://www.maersk.com/careers", linkKind: "careers", verified: true },
+    { name: "Emirates Group", city: "Dubai", country: "United Arab Emirates", type: "Logistics",
+      careersUrl: "https://www.emiratesgroupcareers.com/search-and-apply/?job", linkKind: "careers", verified: true },
+    { name: "Amazon", city: "Seattle", country: "United States", type: "Retail",
+      careersUrl: "https://jobs-us-west.amazon.com/en/", linkKind: "careers", verified: true },
+    { name: "Walmart", city: "Bentonville", country: "United States", type: "Retail",
+      careersUrl: "https://careers.walmart.com/us/en/home?sub_id1=recommendations&sub_id2=694462", linkKind: "careers", verified: true },
+    { name: "IKEA", city: "Leiden", country: "Netherlands", type: "Retail",
+      careersUrl: "https://jobs.ikea.com/en/search-jobs/Job/22908/1", linkKind: "careers", verified: true },
+    { name: "Marriott International", city: "Bethesda", country: "United States", type: "Hospitality",
+      careersUrl: "https://careers.marriott.com:443/career-journeys/hotel/", linkKind: "careers", verified: true },
+    { name: "Hilton", city: "McLean", country: "United States", type: "Hospitality",
+      careersUrl: "https://jobs.hilton.com/?tblci=GiCpEAf8Fo2WwKkmB4HCUaX1E9CocHN31XbWE-fv9SLwrCDwjE4ovtn-icmHnN5PMLvCWQ", linkKind: "careers", verified: true },
+    { name: "Accor", city: "Issy-les-Moulineaux", country: "France", type: "Hospitality",
+      careersUrl: "https://careers.accor.com", linkKind: "careers", verified: true },
+    { name: "Microsoft", city: "Redmond", country: "United States", type: "IT",
+      careersUrl: "https://apply.careers.microsoft.com/careers?start=0&pid=&sort_by=timestamp", linkKind: "careers", verified: true },
+    { name: "IBM", city: "Armonk", country: "United States", type: "IT",
+      careersUrl: "https://www.ibm.com/uk-en/careers/areas", linkKind: "careers", verified: true },
+    { name: "SAP", city: "Walldorf", country: "Germany", type: "IT",
+      careersUrl: "https://careers.sap.com/search/", linkKind: "careers", verified: true },
+    { name: "McDonald's", city: "Chicago", country: "United States", type: "Food service",
+      careersUrl: "https://careers.mcdonalds.com/jobs/page/3", linkKind: "careers", verified: true },
+    { name: "Starbucks", city: "Seattle", country: "United States", type: "Food service",
+      careersUrl: "https://apply.starbucks.com/careers?pid=481061484030", linkKind: "careers", verified: true },
+  ];
+
   var api = {
     OVERPASS_URL: OVERPASS_URL,
     CATEGORIES: CATEGORIES,
@@ -535,6 +603,7 @@
     searchCompanies: searchCompanies,
     CURATED_GULF: CURATED_GULF,
     CURATED_WORLDWIDE: CURATED_WORLDWIDE,
+    CURATED_OTHER: CURATED_OTHER,
   };
   global.AjuaCompanies = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

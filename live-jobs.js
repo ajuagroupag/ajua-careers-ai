@@ -1,4 +1,8 @@
-// AJUA Careers AI V1.4 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// AJUA Careers AI V1.5 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// V1.5 expands related work beyond construction to all major job
+// families (healthcare, driving, teaching, sales, software, admin,
+// hospitality, security, cleaning, warehouse and more), so every kind
+// of work gets exact matches first and related work below the divider.
 // V1.3 adds an explicit Worldwide location choice and related-work
 // expansion: exact keyword matches first, then related trades below a
 // divider, so a thin exact search is never a dead end. V1.2 added Jobicy
@@ -419,13 +423,13 @@
     "marine": ["shipping", "maritime", "offshore", "naval"],
     "manufacturing": ["production", "industrial", "factory", "quality"],
     "software": ["developer", "programmer", "full stack", "backend", "frontend"],
-    "healthcare": ["nurse", "doctor", "medical", "clinic", "hospital"],
-    "hotel": ["hospitality", "housekeeping", "front office", "chef"],
-    "hospitality": ["hotel", "housekeeping", "front office", "chef"],
-    "retail": ["sales", "store", "merchandiser", "cashier"],
-    "logistics": ["warehouse", "supply chain", "freight", "transport"],
-    "education": ["teacher", "tutor", "instructor", "school"],
-    "finance": ["accountant", "banking", "audit", "accounts"],
+    "healthcare": ["nurse", "doctor", "pharmacist", "caregiver", "clinic", "hospital"],
+    "hotel": ["hospitality", "housekeeping", "front office", "chef", "concierge"],
+    "hospitality": ["hotel", "housekeeping", "front office", "chef", "waiter"],
+    "retail": ["sales", "merchandiser", "cashier", "store assistant", "customer service"],
+    "logistics": ["warehouse", "supply chain", "freight", "driver", "forklift"],
+    "education": ["teacher", "tutor", "instructor", "lecturer", "teaching assistant"],
+    "finance": ["accountant", "banking", "audit", "accounts", "payroll"],
     "quantity surveyor": ["qs", "estimation", "cost engineer", "civil"],
     "site engineer": ["civil", "construction", "supervisor", "structural"],
     "safety": ["hse", "safety officer", "construction"],
@@ -433,6 +437,99 @@
     "autocad": ["cad", "draftsman", "draughtsman", "revit"],
     "revit": ["bim", "autocad", "draftsman", "architect"],
     "bim": ["revit", "autocad", "draftsman", "mep"],
+    // V1.5: all other job families. Terms stay specific (job titles or
+    // clear phrases) because related matching is title/category/company
+    // word-start only; generic words like "support" or "data" alone
+    // would flood, so they appear only inside phrases.
+    // Healthcare
+    "nurse": ["caregiver", "nursing assistant", "patient care", "midwife", "paramedic", "clinical"],
+    "nursing": ["nurse", "caregiver", "healthcare", "patient care"],
+    "doctor": ["physician", "surgeon", "medical officer", "healthcare", "clinic"],
+    "pharmacist": ["pharmacy", "pharmacy technician", "healthcare"],
+    "pharmacy": ["pharmacist", "pharmacy technician", "healthcare"],
+    "caregiver": ["care assistant", "home care", "healthcare assistant", "nurse", "support worker"],
+    "care assistant": ["caregiver", "home care", "healthcare assistant", "support worker"],
+    "lab technician": ["laboratory", "phlebotomist", "medical laboratory", "healthcare"],
+    "laboratory": ["lab technician", "phlebotomist", "healthcare"],
+    "physiotherapist": ["physical therapist", "rehabilitation", "healthcare"],
+    "paramedic": ["ambulance", "emergency medical", "nurse", "healthcare"],
+    "dentist": ["dental", "dental assistant", "healthcare"],
+    "dental": ["dentist", "dental assistant", "healthcare"],
+    // Driving, transport, warehouse
+    "driver": ["delivery", "courier", "chauffeur", "logistics", "truck driver"],
+    "delivery": ["courier", "driver", "delivery driver", "logistics", "warehouse"],
+    "courier": ["delivery", "driver", "logistics"],
+    "truck": ["truck driver", "hgv", "driver", "logistics"],
+    "forklift": ["warehouse", "forklift operator", "logistics", "inventory"],
+    "warehouse": ["logistics", "forklift", "inventory", "supply chain", "order picker"],
+    "transport": ["driver", "logistics", "delivery", "warehouse"],
+    // Education
+    "teacher": ["tutor", "instructor", "teaching assistant", "lecturer", "trainer"],
+    "tutor": ["teacher", "instructor", "teaching assistant", "education"],
+    "instructor": ["teacher", "tutor", "trainer", "education"],
+    "lecturer": ["teacher", "instructor", "education"],
+    // Sales, retail, customer service, marketing
+    "sales": ["business development", "retail", "merchandiser", "cashier", "customer service", "marketing"],
+    "cashier": ["retail", "sales", "store assistant", "merchandiser"],
+    "merchandiser": ["retail", "sales", "visual merchandising", "store assistant"],
+    "customer service": ["customer support", "call center", "call centre", "customer care", "receptionist"],
+    "customer support": ["customer service", "call center", "help desk", "customer care"],
+    "call center": ["customer service", "customer support", "call centre"],
+    "marketing": ["digital marketing", "social media", "content writer", "sales", "seo"],
+    // Software / IT
+    "developer": ["software", "programmer", "full stack", "backend", "frontend"],
+    "programmer": ["developer", "software", "backend", "frontend"],
+    "data": ["data analyst", "data scientist", "data entry", "analyst"],
+    "data analyst": ["analyst", "data scientist", "business analyst", "data"],
+    "it support": ["technical support", "help desk", "customer support", "support engineer"],
+    "technical support": ["it support", "help desk", "support engineer", "customer support"],
+    "designer": ["graphic designer", "ui designer", "ux designer", "web designer"],
+    "graphic designer": ["designer", "ui designer", "web designer"],
+    // Finance, admin, office
+    "accountant": ["accounting", "finance", "bookkeeper", "audit", "payroll", "accounts"],
+    "accounting": ["accountant", "finance", "bookkeeper", "accounts"],
+    "admin": ["administrator", "office assistant", "receptionist", "data entry", "secretary"],
+    "administrator": ["admin", "office assistant", "administrative assistant", "receptionist"],
+    "receptionist": ["front desk", "admin", "customer service", "office assistant"],
+    "hr": ["human resources", "recruiter", "recruitment", "talent acquisition"],
+    "human resources": ["recruiter", "recruitment", "talent acquisition", "hr"],
+    "recruiter": ["recruitment", "human resources", "talent acquisition"],
+    "data entry": ["admin", "typist", "office assistant", "data"],
+    "office": ["admin", "receptionist", "secretary", "office assistant"],
+    "secretary": ["admin", "office assistant", "receptionist"],
+    // Hospitality and food
+    "chef": ["cook", "kitchen", "catering", "baker", "culinary", "hospitality"],
+    "cook": ["chef", "kitchen", "catering", "baker"],
+    "waiter": ["waitress", "hospitality", "restaurant", "barista"],
+    "waitress": ["waiter", "hospitality", "restaurant", "barista"],
+    "housekeeping": ["cleaner", "room attendant", "hospitality", "hotel", "laundry"],
+    "barista": ["coffee", "cafe", "waiter", "restaurant"],
+    "restaurant": ["chef", "waiter", "kitchen", "hospitality", "barista"],
+    "catering": ["chef", "cook", "kitchen", "hospitality"],
+    // Security, cleaning, facilities
+    "security guard": ["security officer", "loss prevention", "door supervisor", "cctv", "watchman", "patrol"],
+    "security": ["security guard", "security officer", "loss prevention", "door supervisor", "cctv", "watchman"],
+    "guard": ["security guard", "security officer", "security"],
+    "cleaner": ["cleaning", "housekeeping", "janitor", "cleaning operative"],
+    "cleaning": ["cleaner", "housekeeping", "janitor"],
+    "maintenance": ["technician", "maintenance technician", "facilities", "handyman"],
+    "technician": ["maintenance", "service technician", "facilities"],
+    "facilities": ["maintenance", "technician", "cleaner", "security"],
+    // Beauty, agriculture, factory, legal, media
+    "salon": ["hairdresser", "barber", "beautician", "nail technician", "spa"],
+    "barber": ["hairdresser", "salon", "beautician"],
+    "beautician": ["salon", "spa", "nail technician", "hairdresser"],
+    "hairdresser": ["salon", "barber", "beautician"],
+    "agriculture": ["farm", "farmer", "farm worker", "gardener", "horticulture"],
+    "farm": ["agriculture", "farmer", "farm worker", "gardener"],
+    "gardener": ["gardening", "landscaping", "agriculture", "farm"],
+    "factory": ["production", "manufacturing", "machine operator", "assembly", "warehouse"],
+    "production": ["manufacturing", "factory", "machine operator", "assembly"],
+    "legal": ["lawyer", "paralegal", "legal assistant", "attorney"],
+    "lawyer": ["legal", "paralegal", "attorney"],
+    "media": ["journalist", "editor", "content writer", "photographer", "social media"],
+    "journalist": ["editor", "media", "content writer", "reporter"],
+    "photographer": ["videographer", "media", "editor"],
   };
   var RELATED_LIMIT = 8; // related terms fetched per search (polite cap)
   function normalizeQueryKey(query) {

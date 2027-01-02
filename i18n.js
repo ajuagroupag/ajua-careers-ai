@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.4 - UI translations (English, Tamil, Hindi, Urdu).
+// AJUA Careers AI V1.5 - UI translations (English, Tamil, Hindi, Urdu).
 // Keys are the English UI strings themselves: t("Search") returns the
 // translation for the chosen language, or the English text unchanged
 // when a translation is missing, so a raw key is never shown. Job and
@@ -1500,6 +1500,99 @@
   };
   Object.keys(EXTRA6).forEach(function (loc) {
     DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA6[loc]);
+  });
+  // V1.5 all-job-types strings (related work, interview, curated).
+  var EXTRA7 = {
+    ta: {
+      "Keyword (e.g. nurse, driver, teacher, sales, draftsman)": "முக்கியச் சொல் (எ.கா. nurse, driver, teacher, sales, draftsman)",
+      "Try a broader keyword (e.g. nurse, driver, teacher, sales) or check again later — new listings arrive daily.": "பெரிய முக்கியச் சொல்லை முயற்சி செய்யுங்கள் (எ.கா. nurse, driver, teacher, sales) அல்லது பின்னர் மீண்டும் பாருங்கள் — தினமும் புதிய வேலைகள் வரும்.",
+      "Jobs related to {term}: {terms}. Each card shows the related keyword that found it.": "{term} உடன் தொடர்புடைய வேலைகள்: {terms}. ஒவ்வொரு card-இலும் அதைக் கண்ட தொடர்புடைய சொல் காட்டப்படும்.",
+      "Real listings, updated by the sources, for every kind of work — nurse, driver, teacher, sales, chef, warehouse, construction and more. Exact matches for your keyword are shown first, then related work below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "எல்லா வகை வேலைகளுக்கும் உண்மையான பட்டியல்கள் — nurse, driver, teacher, sales, chef, warehouse, construction மற்றும் பல. உங்கள் சொல்லுக்குச் சரியான வேலைகள் முதலில், பிறகு கோட்டிற்குக் கீழே தொடர்புடைய வேலைகள். எல்லா நாடுகளுக்கும் Worldwide தேர்ந்தெடுங்கள், அல்லது ஒரு நாடு/நகரத்தைத் தேர்ந்து அங்குள்ள வேலைகளை முதலில் பாருங்கள். விண்ணப்பிக்க மூலத் தளத்தில் திறக்கும்.",
+      "For every kind of work: nurse, driver, teacher, sales, chef, warehouse, security, construction and more.": "எல்லா வகை வேலைகளுக்கும்: nurse, driver, teacher, sales, chef, warehouse, security, construction மற்றும் பல.",
+      "Practice interview questions for your job.": "உங்கள் வேலைக்கான நேர்காணல் கேள்விகளைப் பயிற்சி செய்யுங்கள்.",
+      "Choose your job type": "உங்கள் வேலை வகையைத் தேர்ந்தெடுங்கள்",
+      "Choose a company type and country above, then press Search companies. Examples: MEP + United Arab Emirates, Healthcare + India, Logistics + Worldwide.": "மேலே நிறுவன வகையையும் நாட்டையும் தேர்ந்து, Search companies அழுத்துங்கள். உதாரணங்கள்: MEP + United Arab Emirates, Healthcare + India, Logistics + Worldwide.",
+      "No companies hiring for this type in live listings right now. Remotive, Arbeitnow and Jobicy are remote- and Europe-heavy, so some types and places may be few. Try Worldwide or a different type.": "இந்த வகைக்கு இப்போது நேரடிப் பட்டியல்களில் வேலைக்கு எடுக்கும் நிறுவனங்கள் இல்லை. Remotive, Arbeitnow, Jobicy ஆகியவற்றில் remote மற்றும் Europe வேலைகள் அதிகம், எனவே சில வகைகளும் இடங்களும் குறைவாக இருக்கலாம். Worldwide அல்லது வேறு வகையை முயற்சி செய்யுங்கள்.",
+      "from {n} live listing(s) matching “{query}” — exact type first, related work included": "“{query}” உடன் பொருந்தும் {n} நேரடிப் பட்டியல்களிலிருந்து — சரியான வகை முதலில், தொடர்புடைய வேலையும் உண்டு",
+      "Same search, second source: companies named by live listings Worldwide for the chosen type and related work.": "அதே தேடல், இரண்டாவது மூலம்: தேர்ந்த வகை மற்றும் தொடர்புடைய வேலைக்கு Worldwide நேரடிப் பட்டியல்களில் வந்த நிறுவனங்கள்.",
+      "Same search, second source: companies named by live listings for the chosen type and country, with related work included.": "அதே தேடல், இரண்டாவது மூலம்: தேர்ந்த வகை மற்றும் நாட்டிற்கு நேரடிப் பட்டியல்களில் வந்த நிறுவனங்கள், தொடர்புடைய வேலையுடன்.",
+      "Other sectors": "மற்ற துறைகள்",
+      "Worldwide employers in other sectors — official careers pages": "மற்ற துறைகளில் Worldwide நிறுவனங்கள் — அதிகாரப்பூர்வ careers பக்கங்கள்",
+      "Curated links to big employers in healthcare, logistics, retail, hospitality, IT and food service. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "Healthcare, logistics, retail, hospitality, IT, food service ஆகியவற்றில் பெரிய நிறுவனங்களின் தேர்ந்த link-கள். இவை அதிகாரப்பூர்வ careers பக்கங்கள், இங்கே நேரடி காலியிடங்கள் அல்ல — நிறுவனப் பக்கத்தைத் திறந்து தற்போதைய வேலைகளைப் பார்த்து அங்கே விண்ணப்பியுங்கள்.",
+      "Logistics": "தளவாடம் (Logistics)",
+      "Retail": "சில்லறை வணிகம்",
+      "Hospitality": "விருந்தோம்பல்",
+      "IT": "IT",
+      "Food service": "உணவுச் சேவை",
+      "Security": "பாதுகாப்பு",
+      "Cleaning": "சுத்தம்",
+      "Cleaning / Facilities": "சுத்தம் / வசதிகள்",
+      "Beauty / Salon": "அழகு / சலூன்",
+      "Finance": "நிதி",
+      "Consulting": "ஆலோசனை",
+      "Fit-out": "Fit-out",
+    },
+    hi: {
+      "Keyword (e.g. nurse, driver, teacher, sales, draftsman)": "शब्द (जैसे nurse, driver, teacher, sales, draftsman)",
+      "Try a broader keyword (e.g. nurse, driver, teacher, sales) or check again later — new listings arrive daily.": "बड़ा शब्द आज़माएँ (जैसे nurse, driver, teacher, sales) या बाद में फिर देखें — रोज़ नई नौकरियाँ आती हैं।",
+      "Jobs related to {term}: {terms}. Each card shows the related keyword that found it.": "{term} से जुड़ी नौकरियाँ: {terms}। हर card पर वह जुड़ा शब्द दिखता है जिससे वह मिली।",
+      "Real listings, updated by the sources, for every kind of work — nurse, driver, teacher, sales, chef, warehouse, construction and more. Exact matches for your keyword are shown first, then related work below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "हर तरह के काम के लिए असली सूची — nurse, driver, teacher, sales, chef, warehouse, construction और बहुत कुछ। आपके शब्द से ठीक मिलने वाली नौकरियाँ पहले, फिर लाइन के नीचे जुड़ा काम। सभी देशों के लिए Worldwide चुनें, या देश/शहर चुनकर वहाँ की नौकरियाँ पहले देखें। आवेदन के लिए मूल site खुलेगी।",
+      "For every kind of work: nurse, driver, teacher, sales, chef, warehouse, security, construction and more.": "हर तरह के काम के लिए: nurse, driver, teacher, sales, chef, warehouse, security, construction और बहुत कुछ।",
+      "Practice interview questions for your job.": "अपने काम के लिए interview के सवालों का अभ्यास करें।",
+      "Choose your job type": "अपने काम की किस्म चुनें",
+      "Choose a company type and country above, then press Search companies. Examples: MEP + United Arab Emirates, Healthcare + India, Logistics + Worldwide.": "ऊपर कंपनी की किस्म और देश चुनकर Search companies दबाएँ। उदाहरण: MEP + United Arab Emirates, Healthcare + India, Logistics + Worldwide।",
+      "No companies hiring for this type in live listings right now. Remotive, Arbeitnow and Jobicy are remote- and Europe-heavy, so some types and places may be few. Try Worldwide or a different type.": "इस किस्म के लिए अभी live सूची में भर्ती करने वाली कंपनियाँ नहीं हैं। Remotive, Arbeitnow और Jobicy में remote और Europe की नौकरियाँ ज़्यादा हैं, इसलिए कुछ किस्में और जगहें कम हो सकती हैं। Worldwide या दूसरी किस्म आज़माएँ।",
+      "from {n} live listing(s) matching “{query}” — exact type first, related work included": "“{query}” से मिलने वाली {n} live सूची से — ठीक किस्म पहले, जुड़ा काम भी शामिल",
+      "Same search, second source: companies named by live listings Worldwide for the chosen type and related work.": "वही खोज, दूसरा स्रोत: चुनी किस्म और जुड़े काम के लिए Worldwide live सूची में आई कंपनियाँ।",
+      "Same search, second source: companies named by live listings for the chosen type and country, with related work included.": "वही खोज, दूसरा स्रोत: चुनी किस्म और देश के लिए live सूची में आई कंपनियाँ, जुड़े काम के साथ।",
+      "Other sectors": "दूसरे क्षेत्र",
+      "Worldwide employers in other sectors — official careers pages": "दूसरे क्षेत्रों में Worldwide कंपनियाँ — आधिकारिक careers पेज",
+      "Curated links to big employers in healthcare, logistics, retail, hospitality, IT and food service. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "Healthcare, logistics, retail, hospitality, IT और food service की बड़ी कंपनियों के चुने हुए link। ये आधिकारिक careers पेज हैं, यहाँ live खाली जगहें नहीं — कंपनी का पेज खोलकर अभी की नौकरियाँ देखें और वहीं आवेदन करें।",
+      "Logistics": "लॉजिस्टिक्स",
+      "Retail": "खुदरा व्यापार",
+      "Hospitality": "आतिथ्य",
+      "IT": "IT",
+      "Food service": "खाना सेवा",
+      "Security": "सुरक्षा",
+      "Cleaning": "सफ़ाई",
+      "Cleaning / Facilities": "सफ़ाई / सुविधाएँ",
+      "Beauty / Salon": "सुंदरता / सैलून",
+      "Finance": "वित्त",
+      "Consulting": "सलाह",
+      "Fit-out": "Fit-out",
+    },
+    ur: {
+      "Keyword (e.g. nurse, driver, teacher, sales, draftsman)": "لفظ (جیسے nurse، driver، teacher، sales، draftsman)",
+      "Try a broader keyword (e.g. nurse, driver, teacher, sales) or check again later — new listings arrive daily.": "بڑا لفظ آزمائیں (جیسے nurse، driver، teacher، sales) یا بعد میں پھر دیکھیں — روز نئی نوکریاں آتی ہیں۔",
+      "Jobs related to {term}: {terms}. Each card shows the related keyword that found it.": "{term} سے جڑی نوکریاں: {terms}۔ ہر card پر وہ جڑا لفظ دکھتا ہے جس سے وہ ملی۔",
+      "Real listings, updated by the sources, for every kind of work — nurse, driver, teacher, sales, chef, warehouse, construction and more. Exact matches for your keyword are shown first, then related work below a divider. Choose Worldwide for all countries, or a country/city to see jobs there first. Applying opens the listing on the source site.": "ہر طرح کے کام کے لیے اصل فہرست — nurse، driver، teacher، sales، chef، warehouse، construction اور بہت کچھ۔ آپ کے لفظ سے ٹھیک ملنے والی نوکریاں پہلے، پھر لائن کے نیچے جڑا کام۔ تمام ملکوں کے لیے Worldwide چنیں، یا ملک/شہر چن کر وہاں کی نوکریاں پہلے دیکھیں۔ درخواست کے لیے اصل site کھلے گی۔",
+      "For every kind of work: nurse, driver, teacher, sales, chef, warehouse, security, construction and more.": "ہر طرح کے کام کے لیے: nurse، driver، teacher، sales، chef، warehouse، security، construction اور بہت کچھ۔",
+      "Practice interview questions for your job.": "اپنے کام کے لیے interview کے سوالوں کی مشق کریں۔",
+      "Choose your job type": "اپنے کام کی قسم چنیں",
+      "Choose a company type and country above, then press Search companies. Examples: MEP + United Arab Emirates, Healthcare + India, Logistics + Worldwide.": "اوپر کمپنی کی قسم اور ملک چن کر Search companies دبائیں۔ مثالیں: MEP + United Arab Emirates، Healthcare + India، Logistics + Worldwide۔",
+      "No companies hiring for this type in live listings right now. Remotive, Arbeitnow and Jobicy are remote- and Europe-heavy, so some types and places may be few. Try Worldwide or a different type.": "اس قسم کے لیے ابھی live فہرست میں بھرتی کرنے والی کمپنیاں نہیں ہیں۔ Remotive، Arbeitnow اور Jobicy میں remote اور Europe کی نوکریاں زیادہ ہیں، اس لیے کچھ قسمیں اور جگہیں کم ہو سکتی ہیں۔ Worldwide یا دوسری قسم آزمائیں۔",
+      "from {n} live listing(s) matching “{query}” — exact type first, related work included": "“{query}” سے ملنے والی {n} live فہرست سے — ٹھیک قسم پہلے، جڑا کام بھی شامل",
+      "Same search, second source: companies named by live listings Worldwide for the chosen type and related work.": "وہی تلاش، دوسرا ذریعہ: چنی قسم اور جڑے کام کے لیے Worldwide live فہرست میں آئی کمپنیاں۔",
+      "Same search, second source: companies named by live listings for the chosen type and country, with related work included.": "وہی تلاش، دوسرا ذریعہ: چنی قسم اور ملک کے لیے live فہرست میں آئی کمپنیاں، جڑے کام کے ساتھ۔",
+      "Other sectors": "دوسرے شعبے",
+      "Worldwide employers in other sectors — official careers pages": "دوسرے شعبوں میں Worldwide کمپنیاں — سرکاری careers صفحات",
+      "Curated links to big employers in healthcare, logistics, retail, hospitality, IT and food service. These are official careers pages, not live vacancies here — open a company page to see its current openings and apply there.": "Healthcare، logistics، retail، hospitality، IT اور food service کی بڑی کمپنیوں کے چنے ہوئے link۔ یہ سرکاری careers صفحات ہیں، یہاں live خالی جگہیں نہیں — کمپنی کا صفحہ کھول کر ابھی کی نوکریاں دیکھیں اور وہیں درخواست دیں۔",
+      "Logistics": "لاجسٹکس",
+      "Retail": "خوردہ تجارت",
+      "Hospitality": "مہمان نوازی",
+      "IT": "IT",
+      "Food service": "کھانا سروس",
+      "Security": "سیکیورٹی",
+      "Cleaning": "صفائی",
+      "Cleaning / Facilities": "صفائی / سہولتیں",
+      "Beauty / Salon": "خوبصورتی / سیلون",
+      "Finance": "مالیات",
+      "Consulting": "مشاورت",
+      "Fit-out": "Fit-out",
+    },
+  };
+  Object.keys(EXTRA7).forEach(function (loc) {
+    DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA7[loc]);
   });
   // English is the key language: identity dictionary built from keys.
   DICTS.en = {};
