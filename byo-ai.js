@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.3 - Bring your own AI (BYO) provider keys.
+// AJUA Careers AI V1.4 - Bring your own AI (BYO) provider keys.
 //
 // Security model (read before changing):
 // - The user's OWN provider API key (Gemini / OpenAI / Claude) is stored
@@ -358,6 +358,22 @@
     ].join("\n");
   }
 
+  function buildInterviewPrompt(payload) {
+    payload = payload || {};
+    if (global.AjuaInterview && global.AjuaInterview.buildInterviewPrompt) {
+      return global.AjuaInterview.buildInterviewPrompt(payload);
+    }
+    return [SYSTEM_RULES, "",
+      "Task: give interview practice feedback in short sections: Strengths,",
+      "Missing points, Better structure. Use ONLY the candidate answer and",
+      "supplied facts. Never invent experience. A sample structure must be",
+      "labelled as a sample, not as the candidate's own history.",
+      "Trade: " + String(payload.trade || "") + " Level: " + String(payload.level || ""),
+      "Question: " + String(payload.question || "").slice(0, 1000),
+      "Candidate answer: " + String(payload.answer || "").slice(0, 4000),
+      "Supplied facts:", factsJson(payload)].join("\n");
+  }
+
   // ---- suggestion JSON parsing/validation ----
   function cleanList(value, maxItems, maxLen) {
     if (!Array.isArray(value)) return [];
@@ -604,6 +620,7 @@
     buildMatchExplainPrompt: buildMatchExplainPrompt,
     buildSuggestPrompt: buildSuggestPrompt,
     buildResultsSummaryPrompt: buildResultsSummaryPrompt,
+    buildInterviewPrompt: buildInterviewPrompt,
     chooseActive: chooseActive,
     activeLabel: activeLabel,
   };

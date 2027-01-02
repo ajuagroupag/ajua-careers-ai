@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.3 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// AJUA Careers AI V1.4 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
 // V1.3 adds an explicit Worldwide location choice and related-work
 // expansion: exact keyword matches first, then related trades below a
 // divider, so a thin exact search is never a dead end. V1.2 added Jobicy

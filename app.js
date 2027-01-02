@@ -1,4 +1,4 @@
-/* AJUA Careers AI V1.3 — Worldwide + related work, Tamil/Hindi/Urdu UI. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.4 — job alerts, interview preparation, apply pack. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,7 +16,7 @@ const sampleCompanies=[
  {id:'c2',name:'Example Construction',location:'Abu Dhabi, UAE',industry:'Civil',careerEmail:'careers@example.invalid',source:'',evidence:'Fictional example',sample:true}
 ];
 const providers=[['Built-in AI','AJ'],['OpenAI','OA'],['Gemini','G'],['Claude','C'],['DeepSeek','D'],['n8n / Custom','↔'],['Ollama','O']];
-const pages=[['dashboard','⌂','Overview'],['jobs','⌕','Find jobs'],['saved','☆','Saved jobs'],['companies','▤','Companies'],['applications','▤','Applications'],['profile','♙','Resume & profile'],['agents','◉','AI agents'],['storage','▣','Storage & privacy'],['settings','⚙','Preferences'],['admin','◇','Demo operations']];
+const pages=[['dashboard','⌂','Overview'],['jobs','⌕','Find jobs'],['saved','☆','Saved jobs'],['companies','▤','Companies'],['applications','▤','Applications'],['interview','✎','Interview preparation'],['profile','♙','Resume & profile'],['agents','◉','AI agents'],['storage','▣','Storage & privacy'],['settings','⚙','Preferences'],['admin','◇','Demo operations']];
 const defaults=()=>({jobs:[],saved:[],hidden:[],companies:[],applications:[],profile:{},agents:[],prefs:{mode:'review',daily:false,language:'en',salary:'',location:''},selectedCv:'',events:[]});
 let workspace='guest',state=defaults(),page='dashboard',vault=null,cvFiles=[],cvPrimary=null,loadSeq=0;
 const filters={query:'',region:'',category:'',type:'',workMode:'',sort:'newest',activeOnly:true};
@@ -75,6 +75,7 @@ async function runAiText(kind,payload){
     const prompt=kind==='cv_draft'?B.buildCvDraftPrompt(payload)
       :kind==='match_explain'?B.buildMatchExplainPrompt(payload)
       :kind==='search_suggest'?B.buildSuggestPrompt(payload.request,payload)
+      :kind==='interview_feedback'?B.buildInterviewPrompt(payload)
       :B.buildResultsSummaryPrompt(payload.jobs);
     return byoClient().chat(id,prompt);
   }
@@ -82,8 +83,120 @@ async function runAiText(kind,payload){
   const r=kind==='cv_draft'?await client.cvDraft(payload)
     :kind==='match_explain'?await client.matchExplain(payload)
     :kind==='search_suggest'?await client.searchSuggest(payload)
+    :kind==='interview_feedback'?await client.interviewFeedback(payload)
     :await client.resultsSummary(payload);
   return r.text||'';
+}
+
+// V1.4 job alerts: saved searches on this device only. Checks run when
+// the app opens and every 30 minutes while it stays open (free stack:
+// there is no 24/7 server push, and the UI says so plainly).
+const alertsUI={checking:false,error:'',seq:0,timer:null,started:false};
+const alertStore=()=>window.AjuaAlerts?window.AjuaAlerts.createAlertStore():null;
+function savedSearches(){const st=alertStore();return st?st.list():[];}
+async function checkJobAlerts(manual){
+  const st=alertStore(),L=window.AjuaLiveJobs;
+  if(!st||!L||workspace!=='cloud'||alertsUI.checking)return;
+  const searches=st.list();
+  if(!searches.length)return;
+  const seq=++alertsUI.seq;
+  alertsUI.checking=true;alertsUI.error='';
+  if(page==='jobs'||page==='dashboard')render();
+  let totalNew=0;
+  try{
+    for(const search of searches){
+      if(seq!==alertsUI.seq)return;
+      const r=await L.searchAll(search.keyword,q=>window.AjuaRemotiveJobs.fetchJobs(q,{limit:50}),
+        {location:search.location,locationMode:search.locationMode,includeRelated:search.includeRelated});
+      if(seq!==alertsUI.seq)return;
+      const res=st.recordCheck(search.id,r.items);
+      if(res.newItems.length){
+        totalNew+=res.newItems.length;
+        const A=window.AjuaAlerts;
+        if(A.shouldNotify({permission:window.Notification?Notification.permission:'denied',newCount:res.newItems.length})){
+          const text=A.notificationText(search,res.newItems);
+          try{new Notification(text.title,{body:text.body});}catch(e){/* notification is best-effort */}
+        }
+      }
+    }
+    if(manual)toast(totalNew?t('{n} new job(s) found for your saved searches.',{n:totalNew})
+      :t('No new jobs since your last check.'));
+  }catch(e){
+    alertsUI.error=t('Alert check failed. Try again later.');
+    if(manual)toast(alertsUI.error);
+  }
+  alertsUI.checking=false;
+  if(page==='jobs'||page==='dashboard')render();
+}
+function startJobAlerts(){
+  if(alertsUI.started)return;
+  alertsUI.started=true;
+  // First check shortly after open (baseline for new saves happens on
+  // their first check), then every 30 minutes while the app stays open.
+  setTimeout(()=>checkJobAlerts(false),4000);
+  alertsUI.timer=setInterval(()=>checkJobAlerts(false),30*60*1000);
+}
+function jobShareLinks(job){
+  const A=window.AjuaAlerts;
+  if(!A)return {whatsapp:'#',email:'#'};
+  return A.shareLinks({title:t('New job alert'),
+    text:(job.title||'')+' — '+(job.company||'')+(job.location?' · '+job.location:''),
+    url:job.url||''});
+}
+function alertsSection(){
+  const A=window.AjuaAlerts;
+  if(!A)return '';
+  const searches=savedSearches();
+  const totalNew=searches.reduce((n,x)=>n+(x.newJobs?x.newJobs.length:0),0);
+  const perm=window.Notification?Notification.permission:'unsupported';
+  const notifyBtn=perm==='granted'
+    ?'<span class="tag green">'+esc(t('Notifications on'))+'</span>'
+    :perm==='denied'
+      ?'<span class="muted">'+esc(t('Notifications blocked in your browser settings.'))+'</span>'
+      :'<button type="button" class="btn secondary" data-alert-notify="1">'+esc(t('Turn on notifications'))+'</button>';
+  let body='';
+  if(!searches.length){
+    body='<div class="empty">'+esc(t('No saved searches yet. Search above, then press “Save this search” to get alerts for new jobs.'))+'</div>';
+  }else{
+    body=searches.map(search=>{
+      const fresh=search.newJobs||[];
+      const freshHtml=fresh.length
+        ?'<h3>'+esc(t('New jobs for your saved search ({n})',{n:fresh.length}))+'</h3>'
+          +'<div class="jobs">'+fresh.map(j=>{
+            const links=jobShareLinks(j);
+            return '<article class="job"><div class="job-main"><h3>'+esc(j.title)+'</h3>'
+              +'<div class="meta">'+esc(j.company)+(j.location?' · '+esc(j.location):'')+'</div>'
+              +'<div class="tags">'+(j.source?tag(j.source):'')+'<span class="tag green">'+esc(t('New'))+'</span></div></div>'
+              +'<div class="job-actions">'
+              +(j.url?'<a class="btn" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t('Open listing'))+'</a>':'')
+              +'<a class="btn secondary" href="'+esc(links.whatsapp)+'" target="_blank" rel="noopener noreferrer">'+esc(t('Share via WhatsApp'))+'</a>'
+              +'<a class="btn secondary" href="'+esc(links.email)+'">'+esc(t('Share by email'))+'</a>'
+              +'</div></article>';}).join('')+'</div>'
+          +'<div class="actions"><button type="button" class="btn secondary" data-alert-seen="'+esc(search.id)+'">'+esc(t('Mark as seen'))+'</button></div>'
+        :'<p class="muted">'+esc(t('No new jobs since your last check.'))+'</p>';
+      return '<article class="panel compact-panel saved-search-card"><div class="section-head"><h3>'+esc(A.searchLabel(search))+'</h3>'
+        +(fresh.length?'<span class="tag green">'+esc(t('{n} new',{n:fresh.length}))+'</span>':'')+'</div>'
+        +'<p class="muted">'+esc(search.lastCheckedAt
+          ?t('Last checked: {time}',{time:new Date(search.lastCheckedAt).toLocaleString()})
+          :t('Not checked yet'))+'</p>'+freshHtml
+        +'<div class="actions"><button type="button" class="btn secondary" data-alert-run="'+esc(search.id)+'">'+esc(t('Run this search'))+'</button>'
+        +'<button type="button" class="btn danger" data-alert-delete="'+esc(search.id)+'">'+esc(t('Delete saved search'))+'</button></div></article>';
+    }).join('');
+  }
+  return '<section class="panel" id="job-alerts"><div class="section-head"><h2>'+esc(t('Job alerts'))
+    +(totalNew?' ('+totalNew+')':'')+'</h2>'+notifyBtn+'</div>'
+    +'<p class="muted">'+esc(t('Saved searches stay on this device only. Alerts check when you open the app and every 30 minutes while it stays open — this is not a 24/7 server alert, so keep opening the app to see new jobs.'))+'</p>'
+    +(alertsUI.error?notice(alertsUI.error):'')
+    +'<div class="actions"><button type="button" class="btn secondary" data-alert-check="1"'+(alertsUI.checking?' disabled':'')+'>'
+    +esc(t(alertsUI.checking?'Checking for new jobs…':'Check now'))+'</button></div>'+body+'</section>';
+}
+// V1.4 interview preparation state (offline bank + optional AI practice).
+const interviewUI={trade:'mep',level:'fresher',index:0,answer:'',feedback:'',status:'idle',error:''};
+let applyPackState=null;
+function listingEmail(job){
+  const text=[job&&job.description,job&&job.searchText,job&&job.contactEmail].filter(Boolean).join(' ');
+  const m=text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  return m?m[0]:'';
 }
 async function searchLiveJobs(query,location,mode){
   const L=window.AjuaLiveJobs;
@@ -187,7 +300,7 @@ function directoryCompanyCard(c,index){
   const already=state.companies.some(x=>C.companyKey(x)===C.companyKey({name:c.name,location:place||c.country}));
   return '<article class="panel compact-panel live-company-card directory-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+esc(c.category)+(place?' \u00b7 '+esc(place):'')+'</p></div></div>'
     +contacts
-    +'<div class="actions">'+((c.hrEmails[0]||c.companyEmails[0])?'<button type="button" class="btn" data-apply-directory="'+index+'">'+esc(t('Apply by email'))+'</button>':'')+'<button type="button" class="btn'+((c.hrEmails[0]||c.companyEmails[0])?' secondary':'')+'" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+esc(t(already?'Saved':'Save company'))+'</button>'
+    +'<div class="actions">'+((c.hrEmails[0]||c.companyEmails[0])?'<button type="button" class="btn" data-apply-directory="'+index+'">'+esc(t('Apply pack'))+'</button>':'')+'<button type="button" class="btn'+((c.hrEmails[0]||c.companyEmails[0])?' secondary':'')+'" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+esc(t(already?'Saved':'Save company'))+'</button>'
     +(c.mapUrl?'<a class="btn secondary" href="'+esc(c.mapUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(t('View on map'))+'</a>':'')
     +'</div></article>';
 }
@@ -210,12 +323,16 @@ function liveJobCard(j){
   const scam=window.AjuaLiveJobs&&window.AjuaLiveJobs.scamCheck?window.AjuaLiveJobs.scamCheck(j):{level:'none'};
   const scamTag=scam.level==='none'?'':'<button type="button" class="tag scam-tag scam-'+scam.level+'" data-scam-check="'+esc(j.id)+'">⚠ '+esc(t(scam.level==='high'?'Warning signs found':'Check carefully'))+'</button>';
   const relatedTag=j.relatedTerm?'<span class="tag related-tag">'+esc(t('Related: {term}',{term:j.relatedTerm}))+'</span>':'';
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+relatedTag+skillTag+scamTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+relatedTag+skillTag+scamTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button>'
+    +(listingEmail(j)?'<button type="button" class="btn" data-apply-live="'+esc(j.id)+'">'+esc(t('Apply pack'))+'</button>':'')
+    +'<a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
 }
 function cloudSavedSection(){
   if(cloudData.status==='error')return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2>'+notice(cloudData.error)+'</section>';
   const items=cloudData.saved;
-  return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2><p class="muted">'+esc(t('Synced to your cloud workspace. Applying opens the listing on the source site.'))+'</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">'+esc(t('No saved live jobs yet. Use the star on a live listing to save it here.'))+'</div>')+'</section>';
+  return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2><p class="muted">'+esc(t('Synced to your cloud workspace. Applying opens the listing on the source site.'))+'</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">'+esc(t('Track application'))+'</button>'
+      +(listingEmail(j)?'<button type="button" class="btn" data-apply-live="'+esc(j.id)+'">'+esc(t('Apply pack'))+'</button>':'')
+      +'<a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">'+esc(t('No saved live jobs yet. Use the star on a live listing to save it here.'))+'</div>')+'</section>';
 }
 function cloudApplicationsSection(){
   const head='<div class="section-head"><h2>'+esc(t('Tracked applications'))+'</h2>'+button('Add application','data-add-cloud-app="1"')+'</div><p class="muted">'+esc(t('Synced to your cloud workspace. Tracking only — nothing is sent from here; apply on the source site.'))+'</p>';
@@ -371,11 +488,14 @@ function liveJobsSection(){
     +select('liveLocationMode','Location',modeOptions,liveJobs.locationMode||'worldwide')
     +field('liveLocation','Country / city (for place choices)',liveJobs.location)
     +submit('Search live jobs')+'</form>'
+    +'<div class="actions"><label class="checkrow"><input type="checkbox" id="alert-related" checked> '+esc(t('Include related work'))+'</label>'
+    +'<button type="button" class="btn secondary" data-alert-save="1">'+esc(t('Save this search'))+'</button></div>'
     +'<div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div>'
     +'<p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'
     +notices+body
     +'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a> and <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a></p></section>'
-    +(gulfThin?curatedDirectorySection('gulf'):worldwideThin?curatedDirectorySection('worldwide'):'');
+    +(gulfThin?curatedDirectorySection('gulf'):worldwideThin?curatedDirectorySection('worldwide'):'')
+    +alertsSection();
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
@@ -421,7 +541,7 @@ function switchWorkspace(id){
   Object.assign(askAi,{text:'',status:'idle',suggestions:null,error:''});
   Object.assign(liveCompanies,{query:'',status:'idle',companies:[],listings:0,relatedListings:0,error:'',notices:[],started:false});liveCompanies.seq++;
   Object.assign(dirSearch,{status:'idle',companies:[],total:0,error:'',label:''});dirSearch.seq++;
-  go('dashboard');render();if(canWork()){loadVault();demoRefresh(id);}
+  go('dashboard');render();if(id==='cloud')startJobAlerts();if(canWork()){loadVault();demoRefresh(id);}
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
 function route(){page=location.hash.slice(1)||'dashboard';if(![...pages.map(x=>x[0]),'account'].includes(page))page='dashboard';if(workspace==='cloud'&&page==='admin')page='dashboard';render();$('#side').classList.remove('open');}
@@ -457,7 +577,8 @@ function dashboard(){
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
    '<section class="hero"><div><h2>'+esc(t('Find the right role, with AI by your side.'))+'</h2><p>'+esc(t(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.'))+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
    '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?t('Using: {name}',{name:activeAiLabel()}):'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(t(a))+'</span><strong>'+esc(b)+'</strong><small>'+esc(t(c))+'</small></div>').join('')+'</div>'+
-   (cloudWorkspace?'<section class="panel"><h2>'+esc(t('Cloud profile'))+'</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>'+esc(t('Skills'))+': '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>'+esc(t('Your workspace'))+'</h2><div class="checkrow">✓ '+esc(t('Live jobs via Remotive, Arbeitnow and Jobicy'))+'</div><div class="checkrow">✓ '+esc(t('Company search by type and country, with published contacts'))+'</div><div class="checkrow">✓ '+esc(t('Saved jobs and applications sync to cloud'))+'</div><div class="checkrow">✓ '+esc(t('AI drafting from your reviewed facts'))+'</div><div class="checkrow">✓ '+esc(t('Original CV files stay on this device'))+'</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>'+esc(t('Explore fictional roles'))+'</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>'+esc(t('Guest preview'))+'</h2><p>'+esc(t('Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.'))+'</p><div class="checkrow">✓ '+esc(t('Fictional examples'))+'</div><div class="checkrow">✓ '+esc(t('Device-only original CVs'))+'</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
+   (cloud&&savedSearches().some(x=>x.newJobs&&x.newJobs.length)?'<section class="panel"><h2>'+esc(t('New jobs for your saved search ({n})',{n:savedSearches().reduce((n,x)=>n+(x.newJobs?x.newJobs.length:0),0)}))+'</h2>'+nav('jobs','See new jobs','secondary')+'</section>':'')
+   +(cloudWorkspace?'<section class="panel"><h2>'+esc(t('Cloud profile'))+'</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>'+esc(t('Skills'))+': '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>'+esc(t('Your workspace'))+'</h2><div class="checkrow">✓ '+esc(t('Live jobs via Remotive, Arbeitnow and Jobicy'))+'</div><div class="checkrow">✓ '+esc(t('Company search by type and country, with published contacts'))+'</div><div class="checkrow">✓ '+esc(t('Saved jobs and applications sync to cloud'))+'</div><div class="checkrow">✓ '+esc(t('AI drafting from your reviewed facts'))+'</div><div class="checkrow">✓ '+esc(t('Original CV files stay on this device'))+'</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>'+esc(t('Explore fictional roles'))+'</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>'+esc(t('Guest preview'))+'</h2><p>'+esc(t('Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.'))+'</p><div class="checkrow">✓ '+esc(t('Fictional examples'))+'</div><div class="checkrow">✓ '+esc(t('Device-only original CVs'))+'</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
   const saved=page==='saved';
@@ -513,6 +634,30 @@ function emailDraftModal({title,to='',subject='',body=''}){
     +button('Open in my email app','data-open-mailto="1"')
     +'</div></form>');
 }
+
+function openApplyPack({company='',role='',to='',listingUrl='',trackId=''}){
+  const P=window.AjuaApplyPack;
+  const pack=P?P.buildApplyPack({company,role,to,facts:profileFacts(),listingUrl})
+    :{...buildCoverLetter({company,role}),to,coverLetter:'',checklist:[],filename:'apply-pack.txt'};
+  applyPackState={company,role,listingUrl,trackId,pack};
+  modal('<h2>'+esc(t('One-tap apply pack'))+(company?' — '+esc(company):'')+'</h2>'
+    +notice('Nothing is sent automatically. Review everything, attach your CV yourself, then send it yourself. The browser cannot attach files to an email for you.')
+    +'<form id="applypackform">'
+    +field('draftTo','To (HR / company email)',pack.to,'email')
+    +field('draftSubject','Subject',pack.subject)
+    +area('draftBody','Message',pack.body,9)
+    +'<details><summary>'+esc(t('Cover letter'))+'</summary>'
+    +area('draftCover','Cover letter',pack.coverLetter||'',9)+'</details>'
+    +'<h3>'+esc(t('Before you send'))+'</h3><ul class="safety-list">'
+    +(pack.checklist||[]).map(i=>'<li>'+esc(t(i))+'</li>').join('')+'</ul>'
+    +'<div class="actions">'+close
+    +button('Copy email','data-copy-draft="1"','secondary')
+    +button('Download apply pack (.txt)','data-download-pack="1"','secondary')
+    +button('Share apply text on WhatsApp','data-share-pack="1"','secondary')
+    +button('Mark as applied','data-mark-applied="1"','secondary')
+    +button('Open email app','data-open-mailto="1"')
+    +'</div></form>');
+}
 function companyEmail(c){return c.hrEmail||c.careerEmail||c.mainEmail||'';}
 function companyCard(c){
   const mail=(label,email)=>email?'<p class="company-contact"><strong>'+esc(t(label))+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'';
@@ -526,7 +671,7 @@ function companyCard(c){
     +contacts
     +(c.source?'<p class="muted">'+esc(t('Source'))+': '+esc(c.source)+'</p>':'')
     +'<div class="actions">'
-    +(!c.sample&&email?button('Apply by email','data-apply-email="'+esc(c.id)+'"'):'')
+    +(!c.sample&&email?button('Apply pack','data-apply-email="'+esc(c.id)+'"'):'')
     +(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')
     +'</div></article>';
 }
@@ -748,6 +893,46 @@ function agentsPage(){
   return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
    '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
 }
+
+function interviewPage(){
+  const I=window.AjuaInterview;
+  if(!I)return heading('Interview preparation','Practice interview questions for your trade.')+notice('Interview questions are unavailable in this browser.');
+  const locale=globalThis.AjuaI18n?globalThis.AjuaI18n.getLocale():'en';
+  const lang=(locale==='ta')?'ta':'en';
+  const tradeOptions=I.TRADES.map(x=>[x.id,x.label[lang]||x.label.en]);
+  const levelOptions=I.LEVELS.map(x=>[x.id,x.label[lang]||x.label.en]);
+  const questions=I.questionsFor(interviewUI.trade,interviewUI.level);
+  const idx=Math.min(interviewUI.index,questions.length-1);
+  const q=questions[idx];
+  const qText=q?(q.q[lang]||q.q.en):'';
+  const guide=q?(q.guide[lang]||q.guide.en):'';
+  let feedback='';
+  if(interviewUI.status==='loading')feedback='<p class="muted">'+esc(t('Getting feedback…'))+'</p>';
+  else if(interviewUI.status==='error')feedback=notice(interviewUI.error);
+  else if(interviewUI.feedback)feedback='<div class="panel" style="white-space:pre-wrap">'+esc(interviewUI.feedback)+'</div>';
+  const list=questions.map((item,i)=>'<article class="panel compact-panel"><h3>'+(i+1)+'. '+esc(item.q[lang]||item.q.en)+'</h3>'
+    +'<details><summary>'+esc(t('Answer guidance'))+'</summary><p>'+esc(item.guide[lang]||item.guide.en)+'</p></details>'
+    +'<div class="actions"><button type="button" class="btn secondary" data-interview-pick="'+i+'">'+esc(t('Practice this question'))+'</button></div></article>').join('');
+  return heading('Interview preparation','Practice interview questions for your trade.')
+    +'<section class="panel"><form id="interviewform" class="toolbar">'
+    +select('interviewTrade','Choose your trade',tradeOptions,interviewUI.trade)
+    +select('interviewLevel','Experience level',levelOptions,interviewUI.level)
+    +submit('Show questions')+'</form>'
+    +(locale==='hi'||locale==='ur'?notice('Questions are in English and Tamil. Hindi and Urdu question text is coming later; the buttons and guidance headings are in your language.'):'')
+    +'</section>'
+    +(q?'<section class="panel"><h2>'+esc(t('Practice with AI'))+'</h2>'
+      +'<p class="muted">'+esc(t('Question {n} of {total}',{n:idx+1,total:questions.length}))+'</p>'
+      +'<h3>'+esc(qText)+'</h3>'
+      +'<details><summary>'+esc(t('Answer guidance'))+'</summary><p>'+esc(guide)+'</p></details>'
+      +'<form id="interviewpracticeform">'+area('interviewAnswer','Your answer',interviewUI.answer,5)
+      +'<p class="muted">'+esc(t('AI feedback uses only your answer and saved profile facts. It never invents your experience.'))+'</p>'
+      +'<div class="actions">'+submit('Get AI feedback')
+      +'<button type="button" class="btn secondary" data-interview-next="1">'+esc(t('Next question'))+'</button></div></form>'
+      +feedback+'</section>':'')
+    +'<section class="panel"><h2>'+esc(t('Self-check checklist'))+'</h2><ul class="safety-list">'
+    +I.selfCheckList().map(i=>'<li>'+esc(t(i))+'</li>').join('')+'</ul></section>'
+    +'<section class="panel"><h2>'+esc(t('All questions'))+'</h2><div class="company-grid">'+list+'</div></section>';
+}
 function preferencesPage(){
   const p=state.prefs;
   return heading('Preferences','Your search and application preferences. Nothing is ever sent automatically.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — not available (you always send yourself)']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','தமிழ்'],['hi','हिन्दी'],['ur','اردو']],globalThis.AjuaI18n?globalThis.AjuaI18n.getLocale():p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> '+esc(t('Daily summary preference (saved only; notifications are not sent yet)'))+'</label>'+submit('Save preferences')+'</form>';
@@ -762,14 +947,14 @@ function adminPage(){
 }
 function render(){
   if(workspace==='cloud'&&byo.status===null&&!byo.loading)loadByoStatus();
-  const allowed=!canWork()?pages.filter(x=>['dashboard','jobs'].includes(x[0]))
+  const allowed=!canWork()?pages.filter(x=>['dashboard','jobs','interview'].includes(x[0]))
     :workspace==='cloud'?pages.filter(x=>x[0]!=='admin'):pages;
   $('#nav').innerHTML='<div class="nav-caption">'+esc(t('Workspace'))+'</div>'+allowed.map(([p,i,label])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"'+(page===p?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+i+'</span>'+esc(t(label))+'</button>').join('');
   $('#crumb').textContent=t(pages.find(x=>x[0]===page)?.[2]||'Account');
   $('#workspace-label').textContent=workspaceLabel();
   $('.authbtn').textContent=t(cloudSession()?'Cloud account':'Sign in');
-  const renderers={dashboard,jobs:jobsPage,saved:jobsPage,companies:companiesPage,applications:applicationsPage,profile:profilePage,storage:storagePage,agents:agentsPage,settings:preferencesPage,account:accountPage,admin:adminPage};
-  $('#content').innerHTML=!canWork()&&!['dashboard','jobs','account'].includes(page)?gate():(renderers[page]||dashboard)();
+  const renderers={dashboard,jobs:jobsPage,saved:jobsPage,companies:companiesPage,applications:applicationsPage,profile:profilePage,interview:interviewPage,storage:storagePage,agents:agentsPage,settings:preferencesPage,account:accountPage,admin:adminPage};
+  $('#content').innerHTML=!canWork()&&!['dashboard','jobs','interview','account'].includes(page)?gate():(renderers[page]||dashboard)();
   if(['demo-a','demo-b'].includes(workspace)&&['profile','saved','companies','applications','agents','settings'].includes(page))$('#content').innerHTML+=demoPanel(false);
   if(canWork()&&['profile','storage'].includes(page))loadVault();
 }
@@ -930,6 +1115,58 @@ function download(name,data,type){const url=URL.createObjectURL(data instanceof 
 function requireWork(){if(!canWork())throw new Error('Choose a local workspace.');}
 function findApp(id){const a=state.applications.find(x=>x.id===id);if(!a)throw new Error('Application not found.');return a;}
 async function handleClick(e){
+
+  const alertBtn=e.target.closest('[data-alert-save],[data-alert-check],[data-alert-notify],[data-alert-run],[data-alert-delete],[data-alert-seen]');
+  if(alertBtn&&(alertBtn.dataset.alertSave||alertBtn.dataset.alertCheck||alertBtn.dataset.alertNotify||alertBtn.dataset.alertRun||alertBtn.dataset.alertDelete||alertBtn.dataset.alertSeen)){
+    try{
+      const st=alertStore();if(!st)throw new Error(t('Job alerts are unavailable in this browser.'));
+      if(alertBtn.dataset.alertSave){
+        const keyword=(liveJobs.query||'').trim();
+        if(!keyword)throw new Error(t('Type a keyword first, then save the search.'));
+        const before=st.list().length;
+        const relatedBox=document.querySelector('#alert-related');
+        st.save({keyword,location:liveJobs.location,locationMode:liveJobs.locationMode,
+          includeRelated:relatedBox?relatedBox.checked:true});
+        render();
+        toast(st.list().length>before
+          ?t('Search saved. We will check for new jobs when you open the app.')
+          :t('That search is already saved.'));
+        checkJobAlerts(false);
+      }else if(alertBtn.dataset.alertCheck){
+        await checkJobAlerts(true);
+      }else if(alertBtn.dataset.alertNotify){
+        if(!window.Notification)throw new Error(t('Notifications are not supported in this browser.'));
+        const perm=await Notification.requestPermission();
+        render();
+        toast(perm==='granted'?t('Notifications on'):t('Notifications blocked in your browser settings.'));
+      }else if(alertBtn.dataset.alertRun){
+        const search=st.get(alertBtn.dataset.alertRun);
+        if(search)await searchLiveJobs(search.keyword,search.location,search.locationMode);
+      }else if(alertBtn.dataset.alertDelete){
+        st.remove(alertBtn.dataset.alertDelete);render();toast(t('Saved search deleted.'));
+      }else if(alertBtn.dataset.alertSeen){
+        st.markSeen(alertBtn.dataset.alertSeen);render();
+      }
+    }catch(err){toast(err.message||'Action failed.');}
+    return;
+  }
+  const interviewBtn=e.target.closest('[data-interview-next],[data-interview-pick]');
+  if(interviewBtn&&(interviewBtn.dataset.interviewNext||interviewBtn.dataset.interviewPick!==undefined&&interviewBtn.dataset.interviewPick!=='')){
+    const I=window.AjuaInterview;
+    const total=I?I.questionsFor(interviewUI.trade,interviewUI.level).length:0;
+    if(interviewBtn.dataset.interviewNext)interviewUI.index=total?(interviewUI.index+1)%total:0;
+    else interviewUI.index=Number(interviewBtn.dataset.interviewPick)||0;
+    interviewUI.answer='';interviewUI.feedback='';interviewUI.status='idle';interviewUI.error='';
+    render();return;
+  }
+  const applyLiveBtn=e.target.closest('[data-apply-live]');
+  if(applyLiveBtn&&applyLiveBtn.dataset.applyLive){
+    const j=liveJobs.items.find(x=>x.id===applyLiveBtn.dataset.applyLive)
+      ||cloudData.saved.find(x=>x.id===applyLiveBtn.dataset.applyLive);
+    if(!j){toast(t('Listing no longer loaded. Search again.'));return;}
+    openApplyPack({company:j.company,role:j.title,to:listingEmail(j),listingUrl:j.url||'',trackId:j.id});
+    return;
+  }
   const scamBtn=e.target.closest('[data-scam-check],[data-safety]');
   if(scamBtn&&(scamBtn.dataset.scamCheck||scamBtn.dataset.safety)){
     const job=scamBtn.dataset.scamCheck?liveJobs.items.find(x=>x.id===scamBtn.dataset.scamCheck):null;
@@ -953,24 +1190,50 @@ async function handleClick(e){
     return;
   }
 
-  const draftBtn=e.target.closest('[data-apply-email],[data-apply-directory],[data-cover-letter],[data-copy-draft],[data-download-draft],[data-open-mailto]');
-  if(draftBtn&&['applyEmail','applyDirectory','coverLetter','copyDraft','downloadDraft','openMailto'].some(k=>draftBtn.dataset[k]!==undefined&&draftBtn.dataset[k]!=='')){
+  const draftBtn=e.target.closest('[data-apply-email],[data-apply-directory],[data-cover-letter],[data-copy-draft],[data-download-draft],[data-open-mailto],[data-download-pack],[data-share-pack],[data-mark-applied]');
+  if(draftBtn&&['applyEmail','applyDirectory','coverLetter','copyDraft','downloadDraft','openMailto','downloadPack','sharePack','markApplied'].some(k=>draftBtn.dataset[k]!==undefined&&draftBtn.dataset[k]!=='')){
     try{
       const form=$('#emaildraftform');
       const readDraft=()=>({to:form?.elements.draftTo.value||'',subject:form?.elements.draftSubject.value||'',body:form?.elements.draftBody.value||''});
       if(draftBtn.dataset.applyEmail){
         const c=state.companies.find(x=>x.id===draftBtn.dataset.applyEmail);
         if(!c)throw new Error('Company not found.');
-        const d=buildCoverLetter({company:c.name,role:profileFacts().title});
-        emailDraftModal({title:'Apply to '+c.name+' by email',to:companyEmail(c),subject:d.subject,body:d.body});
+        openApplyPack({company:c.name,role:profileFacts().title,to:companyEmail(c),trackId:'company-'+c.id});
       }else if(draftBtn.dataset.applyDirectory!==undefined&&draftBtn.dataset.applyDirectory!==''){
         const c=dirSearch.companies[Number(draftBtn.dataset.applyDirectory)];
         if(!c)throw new Error('Company no longer loaded. Search again.');
-        const d=buildCoverLetter({company:c.name,role:profileFacts().title});
-        emailDraftModal({title:'Apply to '+c.name+' by email',to:c.hrEmails[0]||c.companyEmails[0]||'',subject:d.subject,body:d.body});
+        openApplyPack({company:c.name,role:profileFacts().title,
+          to:(window.AjuaApplyPack?window.AjuaApplyPack.pickEmail(c):c.hrEmails[0]||c.companyEmails[0]||''),
+          trackId:'company-'+c.name});
       }else if(draftBtn.dataset.coverLetter){
         const d=buildCoverLetter({role:profileFacts().title});
         emailDraftModal({title:'Cover letter draft',to:'',subject:d.subject,body:d.body});
+      }else if(draftBtn.dataset.downloadPack){
+        const d=readDraft();
+        const cover=form?.elements.draftCover?form.elements.draftCover.value:'';
+        const pack=applyPackState&&applyPackState.pack;
+        const text=pack&&d.subject===pack.subject&&d.body===pack.body?pack.downloadText
+          :('To: '+d.to+'\nSubject: '+d.subject+'\n\nEmail:\n'+d.body+'\n\nCover Letter:\n'+cover+'\n');
+        download(pack?pack.filename:'apply-pack.txt',text,'text/plain;charset=utf-8');
+        toast(t('Apply pack downloaded. Attach your CV before sending.'));
+      }else if(draftBtn.dataset.sharePack){
+        const d=readDraft();
+        const share=window.AjuaAlerts?window.AjuaAlerts.shareLinks({title:d.subject,text:d.body,url:applyPackState?applyPackState.listingUrl:''}):null;
+        if(share)window.open(share.whatsapp,'_blank','noopener');
+        toast(t('Share text opened in WhatsApp. Nothing is sent automatically.'));
+      }else if(draftBtn.dataset.markApplied){
+        const meta=applyPackState||{};
+        if(workspace==='cloud'){
+          const item={id:'app-'+(meta.trackId||meta.company||'apply'),title:meta.role||profileFacts().title||'Job application',
+            company:meta.company||'',url:meta.listingUrl||'',status:'Applied',
+            date:new Date().toISOString().slice(0,10),notes:'Apply pack by email',source:'Apply pack',
+            updatedAt:new Date().toISOString()};
+          await persistCloudApplications([item,...cloudData.applications.filter(x=>x.id!==item.id)]);
+        }else{
+          mutate(n=>{n.applications=[{id:'app-'+(meta.trackId||uid()),title:meta.role||'Job application',
+            company:meta.company||'',status:'Applied',date:new Date().toISOString().slice(0,10)},...n.applications];});
+        }
+        toast(t('Marked as applied. Good luck!'));
       }else if(draftBtn.dataset.copyDraft){
         const d=readDraft();
         const text=(d.subject?'Subject: '+d.subject+'\n\n':'')+d.body;
@@ -1197,6 +1460,34 @@ async function handleSubmit(e){
           +(activeAiId()?'':' If this keeps failing, connect your own AI on the AI agents page.');
       }
       if(page==='jobs')render();
+      return;
+    }
+    if(id==='interviewform'){
+      interviewUI.trade=v.interviewTrade||'mep';interviewUI.level=v.interviewLevel||'fresher';
+      interviewUI.index=0;interviewUI.answer='';interviewUI.feedback='';interviewUI.status='idle';render();return;
+    }
+    if(id==='interviewpracticeform'){
+      interviewUI.answer=v.interviewAnswer||'';
+      if(!interviewUI.answer.trim())throw new Error(t('Write your answer first.'));
+      const I=window.AjuaInterview;
+      const questions=I?I.questionsFor(interviewUI.trade,interviewUI.level):[];
+      const q=questions[Math.min(interviewUI.index,questions.length-1)];
+      const locale=globalThis.AjuaI18n?globalThis.AjuaI18n.getLocale():'en';
+      interviewUI.status='loading';interviewUI.error='';render();
+      try{
+        interviewUI.feedback=await runAiText('interview_feedback',{
+          trade:interviewUI.trade,level:interviewUI.level,
+          question:q?(q.q[locale==='ta'?'ta':'en']||q.q.en):'',
+          answer:interviewUI.answer,language:locale,
+          profile:cloudWorkspace?cloudWorkspace.profile:state.profile,
+          resumeText:selectedText()});
+        interviewUI.status='done';
+      }catch(err){
+        interviewUI.status='error';
+        interviewUI.error=t('AI feedback is not available right now. Use the self-check checklist below.')
+          +' ('+(err.message||'')+')';
+      }
+      if(page==='interview')render();
       return;
     }
     if(id==='livejobsform'){await searchLiveJobs(v.liveQuery||'',v.liveLocation||'',v.liveLocationMode||'worldwide');return;}
@@ -1495,7 +1786,7 @@ async function openStorage(){
 window.addEventListener('hashchange',()=>{route();return openStorage();});
 {const client=window.AjuaSupabaseAuth?window.AjuaSupabaseAuth.createClient():null;
   if(client&&client.currentSession()){switchWorkspace('cloud');client.refreshSession();}
-  route();loadCloudWorkspace();
+  route();loadCloudWorkspace();if(workspace==='cloud')startJobAlerts();
   if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&String(location.protocol||'').startsWith('http')){
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }}
