@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.0 - Guided company directory search.
+// AJUA Careers AI V1.1 - Guided company directory search.
 // Source: OpenStreetMap via the Overpass API (free, no key).
 // Owner flow: 1) What type of company? (construction-related first)
 //             2) Which country? (typed name, or Worldwide)

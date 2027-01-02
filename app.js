@@ -1,7 +1,9 @@
-/* AJUA Careers AI V1.0 — final package on the free stack. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.1 — Tamil/Hindi/Urdu UI on the V1.0 final package. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// V1.1 i18n: t() translates core UI strings (English key = fallback).
+const t=(text,vars)=>globalThis.AjuaI18n?globalThis.AjuaI18n.t(text,vars):text;
 const samples=[
  {id:'s1',title:'Mechanical / HVAC Draftsman',company:'Example Engineering',location:'Dubai, UAE',type:'Full-time',category:'MEP',workMode:'On-site',posted:'2026-12-22',status:'Example',desc:'Prepare HVAC shop drawings, ductwork layouts and coordination.',skills:['HVAC','AutoCAD','ductwork','shop drawings'],sample:true},
  {id:'s2',title:'Quantity Surveyor',company:'Example Construction',location:'Abu Dhabi, UAE',type:'Full-time',category:'Civil',workMode:'On-site',posted:'2026-12-20',status:'Example',desc:'BOQ preparation, estimation and cost control.',skills:['BOQ','estimation','cost control','Excel'],sample:true},
@@ -154,55 +156,55 @@ async function searchDirectoryCompanies(){
 function directoryCompanyCard(c,index){
   const initials=c.name.split(' ').map(x=>x[0]||'').join('').slice(0,2);
   const place=[c.city,c.country].filter(Boolean).join(', ');
-  const mailRow=(label,email)=>'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>';
+  const mailRow=(label,email)=>'<p class="company-contact"><strong>'+esc(t(label))+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>';
   let contacts='';
   c.hrEmails.forEach(e=>{contacts+=mailRow('HR / recruitment email',e);});
   c.companyEmails.forEach(e=>{contacts+=mailRow('Company email',e);});
   if(!c.hrEmails.length&&!c.companyEmails.length){
-    contacts+='<p class="company-contact muted">'+(c.website?'No email published \u2014 website only.':'No email or website published.')+'</p>';
+    contacts+='<p class="company-contact muted">'+esc(t(c.website?'No email published — website only.':'No email or website published.'))+'</p>';
   }
-  if(c.website)contacts+='<p class="company-contact"><strong>Website:</strong> <a href="'+esc(c.website)+'" target="_blank" rel="noopener noreferrer">'+esc(c.website.replace(/^https?:\/\//,''))+'</a></p>';
-  if(c.phone)contacts+='<p class="company-contact"><strong>Phone:</strong> <a href="tel:'+esc(c.phone.replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
+  if(c.website)contacts+='<p class="company-contact"><strong>'+esc(t('Website'))+':</strong> <a href="'+esc(c.website)+'" target="_blank" rel="noopener noreferrer">'+esc(c.website.replace(/^https?:\/\//,''))+'</a></p>';
+  if(c.phone)contacts+='<p class="company-contact"><strong>'+esc(t('Phone'))+':</strong> <a href="tel:'+esc(c.phone.replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
   if(c.address)contacts+='<p class="company-contact muted">'+esc(c.address)+'</p>';
   const already=state.companies.some(x=>C.companyKey(x)===C.companyKey({name:c.name,location:place||c.country}));
   return '<article class="panel compact-panel live-company-card directory-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+esc(c.category)+(place?' \u00b7 '+esc(place):'')+'</p></div></div>'
     +contacts
-    +'<div class="actions">'+((c.hrEmails[0]||c.companyEmails[0])?'<button type="button" class="btn" data-apply-directory="'+index+'">Apply by email</button>':'')+'<button type="button" class="btn'+((c.hrEmails[0]||c.companyEmails[0])?' secondary':'')+'" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+(already?'Saved':'Save company')+'</button>'
-    +(c.mapUrl?'<a class="btn secondary" href="'+esc(c.mapUrl)+'" target="_blank" rel="noopener noreferrer">View on map</a>':'')
+    +'<div class="actions">'+((c.hrEmails[0]||c.companyEmails[0])?'<button type="button" class="btn" data-apply-directory="'+index+'">'+esc(t('Apply by email'))+'</button>':'')+'<button type="button" class="btn'+((c.hrEmails[0]||c.companyEmails[0])?' secondary':'')+'" data-save-directory="'+index+'"'+(already?' disabled':'')+'>'+esc(t(already?'Saved':'Save company'))+'</button>'
+    +(c.mapUrl?'<a class="btn secondary" href="'+esc(c.mapUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(t('View on map'))+'</a>':'')
     +'</div></article>';
 }
 function liveCompanyCard(c){
   const initials=c.name.split(' ').map(x=>x[0]||'').join('').slice(0,2);
   const titles=c.listings.map(j=>'<li><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+'</a>'+(j.location?' <span class="muted">· '+esc(j.location)+'</span>':'')+'</li>').join('');
   const first=c.listings[0];
-  return '<article class="panel compact-panel live-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+c.count+' open role(s) found'+(c.locations.length?' · '+esc(c.locations.join(' · ')):'')+'</p></div></div>'
+  return '<article class="panel compact-panel live-company-card"><div class="connector-head"><div class="company-icon">'+esc(initials)+'</div><div><h3>'+esc(c.name)+'</h3><p class="muted">'+esc(t('{n} open role(s) found',{n:c.count}))+(c.locations.length?' · '+esc(c.locations.join(' · ')):'')+'</p></div></div>'
     +(c.sources.length?'<div class="tags">'+c.sources.map(src=>tag(src)).join('')+'</div>':'')
     +(titles?'<ul class="live-company-roles">'+titles+'</ul>':'')
-    +'<div class="actions"><button type="button" class="btn" data-company-jobs="'+esc(c.name)+'">View jobs</button>'
-    +(first?'<a class="btn secondary" href="'+esc(first.url)+'" target="_blank" rel="noopener noreferrer">Open listing</a>':'')
+    +'<div class="actions"><button type="button" class="btn" data-company-jobs="'+esc(c.name)+'">'+esc(t('View jobs'))+'</button>'
+    +(first?'<a class="btn secondary" href="'+esc(first.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t('Open listing'))+'</a>':'')
     +'</div></article>';
 }
-const applyLabel=j=>'Apply on '+esc(j.source||'Remotive');
+const applyLabel=j=>esc(t('Apply on {name}',{name:j.source||'Remotive'}));
 function liveJobCard(j){
   const saved=cloudData.saved.some(x=>x.id===j.id);
   const skillHits=window.AjuaLiveJobs?window.AjuaLiveJobs.skillMatches(j,cloudProfileField('skills','skills')):[];
-  const skillTag=skillHits.length?'<span class="tag green">Skill keyword match: '+esc(skillHits.join(', '))+'</span>':'';
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+skillTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">Explain match</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
+  const skillTag=skillHits.length?'<span class="tag green">'+esc(t('Skill keyword match'))+': '+esc(skillHits.join(', '))+'</span>':'';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+tag(j.type)+(j.remote===false?'':tag('Remote'))+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+skillTag+'</div>'+(j.description?'<p class="muted">'+esc(j.description)+'</p>':'')+'</div><div class="job-actions"><button type="button" class="bookmark '+(saved?'saved':'')+'" data-save-live="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button><button type="button" class="btn secondary" data-explain-live="'+esc(j.id)+'">'+esc(t('Explain match'))+'</button><button type="button" class="btn secondary" data-track-live="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a></div></article>';
 }
 function cloudSavedSection(){
-  if(cloudData.status==='error')return '<section class="panel"><h2>Saved live jobs</h2>'+notice(cloudData.error)+'</section>';
+  if(cloudData.status==='error')return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2>'+notice(cloudData.error)+'</section>';
   const items=cloudData.saved;
-  return '<section class="panel"><h2>Saved live jobs</h2><p class="muted">Synced to your cloud workspace. Applying opens the listing on the source site.</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">Track application</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No saved live jobs yet. Use the star on a live listing to save it here.</div>')+'</section>';
+  return '<section class="panel"><h2>'+esc(t('Saved live jobs'))+'</h2><p class="muted">'+esc(t('Synced to your cloud workspace. Applying opens the listing on the source site.'))+'</p>'+(items.length?'<div class="jobs">'+items.map(j=>'<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+(j.posted?' · '+esc(j.posted):'')+'</div><div class="tags">'+(j.type?tag(j.type):'')+(j.category?tag(j.category):'')+(j.salary?tag(j.salary):'')+tag(j.source||'Live listing')+'</div></div><div class="job-actions"><button type="button" class="btn secondary" data-track-saved="'+esc(j.id)+'">'+esc(t('Track application'))+'</button><a class="btn secondary" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+applyLabel(j)+'</a>'+button('Remove','data-remove-saved-live="'+esc(j.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">'+esc(t('No saved live jobs yet. Use the star on a live listing to save it here.'))+'</div>')+'</section>';
 }
 function cloudApplicationsSection(){
-  const head='<div class="section-head"><h2>Tracked applications</h2>'+button('Add application','data-add-cloud-app="1"')+'</div><p class="muted">Synced to your cloud workspace. Tracking only — nothing is sent from here; apply on the source site.</p>';
+  const head='<div class="section-head"><h2>'+esc(t('Tracked applications'))+'</h2>'+button('Add application','data-add-cloud-app="1"')+'</div><p class="muted">'+esc(t('Synced to your cloud workspace. Tracking only — nothing is sent from here; apply on the source site.'))+'</p>';
   if(cloudData.status==='error')return '<section class="panel">'+head+notice(cloudData.error)+'</section>';
   const items=cloudData.applications;
-  return '<section class="panel">'+head+(items.length?'<div class="tablewrap"><table><thead><tr><th>Role / company</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+items.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+(a.url?' · <a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Listing</a>':'')+'</p>'+(a.notes?'<p class="muted">'+esc(a.notes)+'</p>':'')+'</td><td>'+tag(a.status)+(a.source?' '+tag(a.source):'')+'</td><td>'+esc(a.date||'—')+'</td><td><div class="actions">'+button('Edit','data-edit-cloud-app="'+esc(a.id)+'"','secondary')+button('Delete','data-delete-cloud-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No tracked applications yet. Add one, or track a saved/live job.</div>')+'</section>';
+  return '<section class="panel">'+head+(items.length?'<div class="tablewrap"><table><thead><tr><th>'+esc(t('Role / company'))+'</th><th>'+esc(t('Status'))+'</th><th>'+esc(t('Date'))+'</th><th>'+esc(t('Actions'))+'</th></tr></thead><tbody>'+items.map(a=>'<tr><td><strong>'+esc(a.title)+'</strong><p>'+esc(a.company)+(a.url?' · <a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t('Listing'))+'</a>':'')+'</p>'+(a.notes?'<p class="muted">'+esc(a.notes)+'</p>':'')+'</td><td>'+tag(a.status)+(a.source?' '+tag(a.source):'')+'</td><td>'+esc(a.date||'—')+'</td><td><div class="actions">'+button('Edit','data-edit-cloud-app="'+esc(a.id)+'"','secondary')+button('Delete','data-delete-cloud-app="'+esc(a.id)+'"','danger')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">'+esc(t('No tracked applications yet. Add one, or track a saved/live job.'))+'</div>')+'</section>';
 }
 function cloudAppForm(a){
   a=a||{};
-  modal('<h2>'+esc(a.id?'Edit application':'Add application')+'</h2><form id="cloudappform"><input type="hidden" name="recordId" value="'+esc(a.id||'')+'"><input type="hidden" name="source" value="'+esc(a.source||'')+'">'+field('title','Job title',a.title,'text','required maxlength="300"')+field('company','Company',a.company,'text','maxlength="300"')+field('url','Job link (optional)',a.url,'url')+select('status','Status',window.AjuaCloudSync.APPLICATION_STATUSES,a.status||'Planned')+field('date','Date applied / planned',a.date,'date')+area('notes','Notes',a.notes,3)+'<div class="actions">'+close+submit('Save to cloud')+'</div></form>');
+  modal('<h2>'+esc(t(a.id?'Edit application':'Add application'))+'</h2><form id="cloudappform"><input type="hidden" name="recordId" value="'+esc(a.id||'')+'"><input type="hidden" name="source" value="'+esc(a.source||'')+'">'+field('title','Job title',a.title,'text','required maxlength="300"')+field('company','Company',a.company,'text','maxlength="300"')+field('url','Job link (optional)',a.url,'url')+select('status','Status',window.AjuaCloudSync.APPLICATION_STATUSES,a.status||'Planned')+field('date','Date applied / planned',a.date,'date')+area('notes','Notes',a.notes,3)+'<div class="actions">'+close+submit('Save to cloud')+'</div></form>');
 }
 function maybeAutoSearchLiveJobs(){
   // First open of Find jobs for a cloud user: prefill the keyword from the
@@ -218,46 +220,46 @@ function askAiSection(){
   const sug=askAi.suggestions;
   const chip=(label,attr)=>'<button type="button" class="btn secondary" '+attr+'>'+esc(label)+'</button>';
   let body='';
-  if(askAi.status==='loading')body='<p class="muted">Asking '+esc(activeAiLabel())+' for search ideas\u2026</p>';
+  if(askAi.status==='loading')body='<p class="muted">'+esc(t('Asking {name} for search ideas…',{name:activeAiLabel()}))+'</p>';
   else if(askAi.status==='error')body=notice(askAi.error);
   else if(sug){
-    body='<p class="muted">Tap a suggestion to search real listings:</p><div class="actions">'
+    body='<p class="muted">'+esc(t('Tap a suggestion to search real listings:'))+'</p><div class="actions">'
       +sug.keywords.map(k=>chip(k,'data-ask-keyword="'+esc(k)+'"')).join('')
-      +sug.skills.map(k=>chip('Skill: '+k,'data-ask-keyword="'+esc(k)+'"')).join('')
-      +sug.locations.map(l=>chip('In '+l,'data-ask-location="'+esc(l)+'"')).join('')
+      +sug.skills.map(k=>chip(t('Skill: {name}',{name:k}),'data-ask-keyword="'+esc(k)+'"')).join('')
+      +sug.locations.map(l=>chip(t('In {place}',{place:l}),'data-ask-location="'+esc(l)+'"')).join('')
       +(sug.keywords.length&&sug.locations.length?chip(sug.keywords[0]+' in '+sug.locations[0],'data-ask-keyword="'+esc(sug.keywords[0])+'" data-ask-location="'+esc(sug.locations[0])+'"'):'')
       +'</div>';
   }
-  const summary=liveJobs.items.length?'<div class="actions"><button type="button" class="btn secondary" data-ai-summary="1">AI summary of these results</button></div>':'';
-  return '<section class="panel"><h2>Ask your AI</h2><p class="muted">Describe the job you want in your own words, any language. Using: <b>'+esc(activeAiLabel())+'</b>. AI only suggests searches \u2014 it never invents listings; real jobs come from Remotive and Arbeitnow below.</p><form id="askaiform" class="toolbar">'+area('askText','What job are you looking for?',askAi.text,2)+submit('Ask your AI')+'</form>'+body+summary+'</section>';
+  const summary=liveJobs.items.length?'<div class="actions"><button type="button" class="btn secondary" data-ai-summary="1">'+esc(t('AI summary of these results'))+'</button></div>':'';
+  return '<section class="panel"><h2>'+esc(t('Ask your AI'))+'</h2><p class="muted">'+esc(t('Describe the job you want in your own words, any language. Using:'))+' <b>'+esc(activeAiLabel())+'</b>. '+esc(t('AI only suggests searches — it never invents listings; real jobs come from Remotive and Arbeitnow below.'))+'</p><form id="askaiform" class="toolbar">'+area('askText','What job are you looking for?',askAi.text,2)+submit('Ask your AI')+'</form>'+body+summary+'</section>';
 }
 function liveJobsSection(){
   const chips=['All','Remotive','Arbeitnow'].map(src=>'<button type="button" class="btn '+(liveJobs.sourceFilter===src?'':'secondary')+'" data-live-source="'+src+'" aria-pressed="'+(liveJobs.sourceFilter===src)+'">'+src+'</button>').join(' ');
   let body='';
-  if(liveJobs.status==='loading')body='<div class="empty">Loading live jobs\u2026</div>';
+  if(liveJobs.status==='loading')body='<div class="empty">'+esc(t('Loading live jobs…'))+'</div>';
   else if(liveJobs.status==='error')body='<div class="empty">'+esc(liveJobs.error)+'</div>';
   else if(liveJobs.status==='done'){
     const items=liveJobs.sourceFilter==='All'?liveJobs.items:liveJobs.items.filter(j=>(j.source||'Remotive')===liveJobs.sourceFilter);
     if(items.length&&liveJobs.location){
       const groups=window.AjuaLiveJobs.groupJobsByLocation(items,liveJobs.location);
-      body='<div class="section-head live-group-head"><h2>Jobs in '+esc(liveJobs.location)+' ('+groups.local.length+')</h2></div>'
-        +(groups.local.length?'<div class="jobs">'+groups.local.map(liveJobCard).join('')+'</div>':'<div class="empty">No live jobs in '+esc(liveJobs.location)+' right now from our sources.</div>')
-        +'<div class="live-location-divider" role="separator" aria-label="Related jobs in other countries and remote below"><span>Other countries / remote below</span></div>'
-        +'<div class="section-head live-group-head"><h2>Related jobs in other countries / remote ('+groups.related.length+')</h2></div>'
-        +(groups.related.length?'<div class="jobs">'+groups.related.map(liveJobCard).join('')+'</div>':'<div class="empty">No related live jobs in other countries right now.</div>');
+      body='<div class="section-head live-group-head"><h2>'+esc(t('Jobs in {place} ({n})',{place:liveJobs.location,n:groups.local.length}))+'</h2></div>'
+        +(groups.local.length?'<div class="jobs">'+groups.local.map(liveJobCard).join('')+'</div>':'<div class="empty">'+esc(t('No live jobs in {place} right now from our sources.',{place:liveJobs.location}))+'</div>')
+        +'<div class="live-location-divider" role="separator" aria-label="'+esc(t('Other countries / remote below'))+'"><span>'+esc(t('Other countries / remote below'))+'</span></div>'
+        +'<div class="section-head live-group-head"><h2>'+esc(t('Related jobs in other countries / remote ({n})',{n:groups.related.length}))+'</h2></div>'
+        +(groups.related.length?'<div class="jobs">'+groups.related.map(liveJobCard).join('')+'</div>':'<div class="empty">'+esc(t('No related live jobs in other countries right now.'))+'</div>');
     }
-    else if(items.length)body='<div class="section-head"><h2>'+items.length+' live result(s)</h2></div><div class="jobs">'+items.map(liveJobCard).join('')+'</div>';
+    else if(items.length)body='<div class="section-head"><h2>'+esc(t('{n} live result(s)',{n:items.length}))+'</h2></div><div class="jobs">'+items.map(liveJobCard).join('')+'</div>';
     else if(liveJobs.items.length)body='<div class="empty">No '+esc(liveJobs.sourceFilter)+' jobs in these results. Try the All filter.</div>';
     else body='<div class="empty">No matching live jobs'+(liveJobs.query?' for \''+esc(liveJobs.query)+'\'':'')+' right now.'+(liveJobs.location?' No live jobs in '+esc(liveJobs.location)+' right now from our sources, and no related jobs elsewhere either.':'')+' Try a broader keyword (e.g. engineer, designer, AutoCAD) or check again later \u2014 new listings arrive daily.</div>';
   }
-  else body='<div class="empty">Search live jobs from around the world.</div>';
+  else body='<div class="empty">'+esc(t('Search live jobs from around the world.'))+'</div>';
   const notices=liveJobs.notices&&liveJobs.notices.length?notice(liveJobs.notices.join(' ')):'';
-  return '<section class="panel"><h2>Live jobs</h2><p class="muted">Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, jobs in that place are shown first, then related jobs in other countries / remote below a divider. Applying opens the listing on the source site.</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="Filter by source">'+chips+'</div><p class="muted">\u201cSkill keyword match\u201d only means a skill from your profile appears in the listing text \u2014 it is not a qualification score.</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
+  return '<section class="panel"><h2>'+esc(t('Live jobs'))+'</h2><p class="muted">'+esc(t('Real listings, updated by the sources. Only jobs matching your keyword are shown. With a country/city, jobs in that place are shown first, then related jobs in other countries / remote below a divider. Applying opens the listing on the source site.'))+'</p><form id="livejobsform" class="toolbar">'+field('liveQuery','Keyword (e.g. draftsman, engineer, designer)',liveJobs.query)+field('liveLocation','Country / city (optional)',liveJobs.location)+submit('Search live jobs')+'</form><div class="actions" role="group" aria-label="'+esc(t('Filter by source'))+'">'+chips+'</div><p class="muted">'+esc(t('“Skill keyword match” only means a skill from your profile appears in the listing text — it is not a qualification score.'))+'</p>'+notices+body+'<p class="muted">Jobs via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>';
 }
 async function loadCloudWorkspace(){const session=cloudSession();if(!session)return;try{cloudWorkspace=await window.AjuaSupabaseAuth.createClient().getWorkspace();
       if(workspace==='cloud'&&cloudWorkspace.profile){state.profile={...state.profile,name:cloudWorkspace.profile.fullName||'',title:cloudWorkspace.profile.jobTitle||'',location:cloudWorkspace.profile.location||'',skills:cloudWorkspace.profile.skills||''};}
       render();loadCloudData();}catch(e){cloudWorkspace=null;}}
-const workspaceLabel=()=>{const session=cloudSession();if(session&&session.user&&session.user.email)return session.user.email;return {'guest':'Guest preview','demo-a':'Fictional workspace A','demo-b':'Fictional workspace B','legacy':'Existing local draft'}[workspace];};
+const workspaceLabel=()=>{const session=cloudSession();if(session&&session.user&&session.user.email)return session.user.email;return t({'guest':'Guest preview','demo-a':'Fictional workspace A','demo-b':'Fictional workspace B','legacy':'Existing local draft'}[workspace]||'Guest preview');};
 const all=()=>[...state.jobs,...samples];
 const allCompanies=()=>[...state.companies,...sampleCompanies];
 function toast(t){
@@ -302,17 +304,17 @@ function switchWorkspace(id){
 }
 function go(p){if(location.hash==='#'+p){page=p;render();}else location.hash=p;}
 function route(){page=location.hash.slice(1)||'dashboard';if(![...pages.map(x=>x[0]),'account'].includes(page))page='dashboard';if(workspace==='cloud'&&page==='admin')page='dashboard';render();$('#side').classList.remove('open');}
-const heading=(t,s,a='')=>'<div class="page-top"><div><h1>'+esc(t)+'</h1><p>'+esc(s)+'</p></div>'+a+'</div>';
-const button=(t,attr='',cls='')=>'<button type="button" class="btn '+cls+'" '+attr+'>'+esc(t)+'</button>';
-const submit=t=>'<button type="submit" class="btn">'+esc(t)+'</button>';
+const heading=(title,sub,a='')=>'<div class="page-top"><div><h1>'+esc(t(title))+'</h1><p>'+esc(t(sub))+'</p></div>'+a+'</div>';
+const button=(label,attr='',cls='')=>'<button type="button" class="btn '+cls+'" '+attr+'>'+esc(t(label))+'</button>';
+const submit=label=>'<button type="submit" class="btn">'+esc(t(label))+'</button>';
 const nav=(p,t,cls='')=>button(t,'data-page="'+esc(p)+'"',cls);
-const tag=t=>'<span class="tag">'+esc(t)+'</span>';
+const tag=label=>'<span class="tag">'+esc(t(label))+'</span>';
 const close=button('Cancel','data-close','secondary');
-const notice=t=>'<div class="notice">'+esc(t)+'</div>';
-const field=(key,label,value='',type='text',extra='')=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><input id="f-'+esc(key)+'" name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>';
-const area=(key,label,value='',rows=4)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><textarea id="f-'+esc(key)+'" name="'+esc(key)+'" rows="'+rows+'">'+esc(value)+'</textarea></div>';
-const opt=(value,label,selected)=>'<option value="'+esc(value)+'" '+(String(value)===String(selected)?'selected':'')+'>'+esc(label)+'</option>';
-const select=(key,label,options,value)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(label)+'</label><select id="f-'+esc(key)+'" name="'+esc(key)+'">'+options.map(x=>Array.isArray(x)?opt(x[0],x[1],value):opt(x,x,value)).join('')+'</select></div>';
+const notice=text=>'<div class="notice">'+esc(t(text))+'</div>';
+const field=(key,label,value='',type='text',extra='')=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(t(label))+'</label><input id="f-'+esc(key)+'" name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>';
+const area=(key,label,value='',rows=4)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(t(label))+'</label><textarea id="f-'+esc(key)+'" name="'+esc(key)+'" rows="'+rows+'">'+esc(value)+'</textarea></div>';
+const opt=(value,label,selected)=>'<option value="'+esc(value)+'" '+(String(value)===String(selected)?'selected':'')+'>'+esc(t(label))+'</option>';
+const select=(key,label,options,value)=>'<div class="field"><label for="f-'+esc(key)+'">'+esc(t(label))+'</label><select id="f-'+esc(key)+'" name="'+esc(key)+'">'+options.map(x=>Array.isArray(x)?opt(x[0],x[1],value):opt(x,x,value)).join('')+'</select></div>';
 function modal(h){const d=$('#modal');if(d.open)d.close();d.innerHTML=h+'<p id="modal-message" role="alert" hidden></p>';d.showModal();}
 function endModal(){if($('#modal').open)$('#modal').close();render();}
 const gate=()=>heading('Local workspace required','Guest access is limited to fictional discovery.')+'<section class="panel">'+notice('Choose a fictional demo workspace. No real login, credentials or email verification are active.')+nav('account','Choose workspace')+'</section>';
@@ -327,14 +329,14 @@ function matchingSource(){
 }
 function jobCard(j){
   const saved=state.saved.includes(j.id);const m=canWork()&&selectedText()?C.skillMatch(j,selectedText()):null;
-  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+'</div><div class="tags">'+tag(j.type)+tag(j.category)+tag(j.sample?'Fictional listing':'Manual / unverified')+(j.status==='Expired'?tag('Expired'):'')+(j.workMode?tag(j.workMode):'')+(m?.score!=null?tag(m.score+'% keyword match'):'')+'</div></div><div class="job-actions">'+(canWork()?'<button type="button" class="bookmark '+(saved?'saved':'')+'" data-save="'+esc(j.id)+'" aria-label="'+(saved?'Remove saved job':'Save job')+'">'+(saved?'★':'☆')+'</button>':'')+button('View','data-view="'+esc(j.id)+'"','secondary')+'</div></article>';
+  return '<article class="job"><div class="company-icon">'+esc(j.company.split(' ').map(x=>x[0]||'').join('').slice(0,2))+'</div><div class="job-main"><h3>'+esc(j.title)+'</h3><div class="meta">'+esc(j.company)+' · '+esc(j.location)+'</div><div class="tags">'+tag(j.type)+tag(j.category)+tag(j.sample?'Fictional listing':'Manual / unverified')+(j.status==='Expired'?tag('Expired'):'')+(j.workMode?tag(j.workMode):'')+(m?.score!=null?tag(m.score+'% keyword match'):'')+'</div></div><div class="job-actions">'+(canWork()?'<button type="button" class="bookmark '+(saved?'saved':'')+'" data-save="'+esc(j.id)+'" aria-label="'+esc(t(saved?'Remove saved job':'Save job'))+'">'+(saved?'★':'☆')+'</button>':'')+button('View','data-view="'+esc(j.id)+'"','secondary')+'</div></article>';
 }
 function dashboard(){
   const cloud=workspace==='cloud';
   return heading('Overview',cloud?'Your cloud workspace: live jobs, saved roles and application tracking.':'Guest preview with fictional examples. Sign in for live jobs and cloud sync.',nav('jobs','Find jobs'))+
-   '<section class="hero"><div><h2>Find the right role, with AI by your side.</h2><p>'+(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.')+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
-   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?'Using: '+activeAiLabel():'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong><small>'+esc(c)+'</small></div>').join('')+'</div>'+
-   (cloudWorkspace?'<section class="panel"><h2>Cloud profile</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>Skills: '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>Your workspace</h2><div class="checkrow">✓ Live jobs via Remotive and Arbeitnow</div><div class="checkrow">✓ Company search by type and country, with published contacts</div><div class="checkrow">✓ Saved jobs and applications sync to cloud</div><div class="checkrow">✓ AI drafting from your reviewed facts</div><div class="checkrow">✓ Original CV files stay on this device</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>Explore fictional roles</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>Guest preview</h2><p>Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.</p><div class="checkrow">✓ Fictional examples</div><div class="checkrow">✓ Device-only original CVs</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
+   '<section class="hero"><div><h2>'+esc(t('Find the right role, with AI by your side.'))+'</h2><p>'+esc(t(cloud?'Live remote listings, device-only original CVs, and AI drafting from your reviewed facts only.':'Fictional job discovery in guest preview. Sign in for live listings, cloud sync and AI drafting.'))+'</p>'+nav(cloud?'jobs':canWork()?'agents':'jobs',cloud?'Find live jobs':canWork()?'Explore AI agents':'Find jobs')+'</div><div class="symbol" aria-hidden="true">✳</div></section>'+
+   '<div class="stats">'+[['Saved jobs',cloud?cloudData.saved.length:state.saved.length,cloud?'Cloud synced':'Local shortlist'],['Applications',cloud?cloudData.applications.length:state.applications.length,cloud?'Cloud synced':'Local tracking only'],['AI assistant',cloud?(activeAiId()?window.AjuaByoAi.PROVIDERS[activeAiId()].label:'Gemini'):'0',cloud?t('Using: {name}',{name:activeAiLabel()}):'No live calls'],['Profile',cloudWorkspace&&cloudWorkspace.profile?cloudWorkspace.profile.fullName:(state.profile.name?'Started':'Not set'),cloudWorkspace?'Cloud synced':'Local workspace']].map(([a,b,c])=>'<div class="stat"><span>'+esc(t(a))+'</span><strong>'+esc(b)+'</strong><small>'+esc(t(c))+'</small></div>').join('')+'</div>'+
+   (cloudWorkspace?'<section class="panel"><h2>'+esc(t('Cloud profile'))+'</h2><p><b>'+esc(cloudWorkspace.profile?.fullName||'')+'</b> · '+esc(cloudWorkspace.profile?.jobTitle||'')+' · '+esc(cloudWorkspace.profile?.location||'')+'</p><p>'+esc(t('Skills'))+': '+esc(cloudWorkspace.profile?.skills||'')+'</p><p>Quota used: '+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes · Profile revision '+esc(cloudWorkspace.profile_revision)+'</p></section>':'')+(cloud?'<section class="panel"><h2>'+esc(t('Your workspace'))+'</h2><div class="checkrow">✓ '+esc(t('Live jobs via Remotive and Arbeitnow'))+'</div><div class="checkrow">✓ '+esc(t('Company search by type and country, with published contacts'))+'</div><div class="checkrow">✓ '+esc(t('Saved jobs and applications sync to cloud'))+'</div><div class="checkrow">✓ '+esc(t('AI drafting from your reviewed facts'))+'</div><div class="checkrow">✓ '+esc(t('Original CV files stay on this device'))+'</div>'+nav('saved','Saved jobs','secondary')+'</section>':'<div class="grid2"><section><div class="section-head"><h2>'+esc(t('Explore fictional roles'))+'</h2>'+nav('jobs','View all jobs','secondary')+'</div><div class="jobs">'+samples.slice(0,3).map(jobCard).join('')+'</div></section><section><div class="panel"><h2>'+esc(t('Guest preview'))+'</h2><p>'+esc(t('Examples are fictional. Sign in with a verified email for live listings, cloud sync and AI drafting.'))+'</p><div class="checkrow">✓ '+esc(t('Fictional examples'))+'</div><div class="checkrow">✓ '+esc(t('Device-only original CVs'))+'</div>'+nav('account','Account & workspace','secondary')+'</div></section></div>');
 }
 function jobsPage(){
   const saved=page==='saved';
@@ -378,7 +380,7 @@ function buildCoverLetter({company='',role=''}={}){
   return {subject,body:lines.join('\n')};
 }
 function emailDraftModal({title,to='',subject='',body=''}){
-  modal('<h2>'+esc(title)+'</h2>'
+  modal('<h2>'+esc(t(title))+'</h2>'
     +notice('Review and edit this draft, then send it yourself from your own email app. Nothing is sent automatically. Remember to attach your CV.')
     +'<form id="emaildraftform">'
     +field('draftTo','To (HR / company email)',to,'email')
@@ -392,16 +394,16 @@ function emailDraftModal({title,to='',subject='',body=''}){
 }
 function companyEmail(c){return c.hrEmail||c.careerEmail||c.mainEmail||'';}
 function companyCard(c){
-  const mail=(label,email)=>email?'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'';
-  const link=(label,url)=>url?'<p class="company-contact"><strong>'+esc(label)+':</strong> <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(String(url).replace(/^https?:\/\//,''))+'</a></p>':'';
+  const mail=(label,email)=>email?'<p class="company-contact"><strong>'+esc(t(label))+':</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'';
+  const link=(label,url)=>url?'<p class="company-contact"><strong>'+esc(t(label))+':</strong> <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(String(url).replace(/^https?:\/\//,''))+'</a></p>':'';
   let contacts=mail('HR / recruitment email',c.hrEmail)+mail('Careers email',c.careerEmail)+mail('Company email',c.mainEmail);
-  if(!companyEmail(c))contacts+='<p class="company-contact muted">'+(c.website?'No email published \u2014 website only.':'No email or website recorded.')+'</p>';
+  if(!companyEmail(c))contacts+='<p class="company-contact muted">'+esc(t(c.website?'No email published — website only.':'No email or website recorded.'))+'</p>';
   contacts+=link('Website',c.website)+link('Careers page',c.careersUrl);
-  if(c.phone)contacts+='<p class="company-contact"><strong>Phone:</strong> <a href="tel:'+esc(String(c.phone).replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
+  if(c.phone)contacts+='<p class="company-contact"><strong>'+esc(t('Phone'))+':</strong> <a href="tel:'+esc(String(c.phone).replace(/[^+0-9]/g,''))+'">'+esc(c.phone)+'</a></p>';
   const email=companyEmail(c);
-  return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' \u00b7 '+esc(c.industry||'Not specified')+'</p></div>'+tag(c.sample?'Fictional example':'Saved by you')+'</div>'
+  return '<article class="panel compact-panel"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.location)+' \u00b7 '+esc(t(c.industry||'Not specified'))+'</p></div>'+tag(c.sample?'Fictional example':'Saved by you')+'</div>'
     +contacts
-    +(c.source?'<p class="muted">Source: '+esc(c.source)+'</p>':'')
+    +(c.source?'<p class="muted">'+esc(t('Source'))+': '+esc(c.source)+'</p>':'')
     +'<div class="actions">'
     +(!c.sample&&email?button('Apply by email','data-apply-email="'+esc(c.id)+'"'):'')
     +(!c.sample?button('Edit','data-edit-company="'+esc(c.id)+'"','secondary')+button('Remove','data-remove-company="'+esc(c.id)+'"','danger'):'')
@@ -417,35 +419,35 @@ function savedCompaniesSection(cloud){
   const empty=cloud
     ?(state.companies.length?'No saved companies match your search.':'No saved companies yet. Add one, or import a CSV — records stay on this device.')
     :'No matching companies.';
-  return '<section class="panel"><div class="section-head"><h2>'+(cloud?'Your saved companies':'Local company directory')+'</h2>'+button('Add company','id="addcompany"')+'</div>'
-    +'<p class="muted">'+(cloud?'Companies you added yourself, stored on this device only. Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Manual entries stay unverified.'
-      :'Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.')+'</p>'
+  return '<section class="panel"><div class="section-head"><h2>'+esc(t(cloud?'Your saved companies':'Local company directory'))+'</h2>'+button('Add company','id="addcompany"')+'</div>'
+    +'<p class="muted">'+esc(t(cloud?'Companies you added yourself, stored on this device only. Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Manual entries stay unverified.'
+      :'Contact preference: published HR / recruitment → careers email or careers website → general corporate contact. Examples are fictional; manual entries stay unverified.'))+'</p>'
     +'<form id="companysearch" class="toolbar">'+field('companyQuery',cloud?'Search your saved companies':'Company / location',companyQuery)+submit('Search')+'</form>'
     +'<div class="actions">'+button('Import CSV','id="import-companies"','secondary')+button('Export companies CSV','id="export-companies"','secondary')+'</div>'
-    +'<div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">'+esc(empty)+'</div>')+'</div></section>';
+    +'<div class="company-grid">'+(list.map(companyCard).join('')||'<div class="empty">'+esc(t(empty))+'</div>')+'</div></section>';
 }
 function guidedCompanyForm(){
   const D=window.AjuaCompanies||globalThis.AjuaCompanies;
   if(!D)return notice('Company directory is unavailable in this browser.');
   const groups={};
   D.CATEGORIES.forEach(c=>{(groups[c.group]=groups[c.group]||[]).push(c);});
-  const options=Object.keys(groups).map(g=>'<optgroup label="'+esc(g)+'">'
+  const options=Object.keys(groups).map(g=>'<optgroup label="'+esc(t(g))+'">'
     +groups[g].map(c=>opt(c.id,c.label,dirSearch.category)).join('')+'</optgroup>').join('');
   const countries=D.COUNTRIES.map(c=>'<option value="'+esc(c[0])+'"></option>').join('');
   return '<form id="guidedcompanysearch" class="guided-company-form">'
-    +'<div class="guided-step"><h3>Step 1 \u2014 What type of company?</h3>'
-    +'<div class="field"><label for="f-dirCategory">Company type (construction-related first)</label>'
+    +'<div class="guided-step"><h3>'+esc(t('Step 1 — What type of company?'))+'</h3>'
+    +'<div class="field"><label for="f-dirCategory">'+esc(t('Company type (construction-related first)'))+'</label>'
     +'<select id="f-dirCategory" name="dirCategory">'+options+'</select></div>'
     +field('dirKeyword','Keyword (required for Other; optional to narrow, e.g. steel)',dirSearch.keyword)
     +'</div>'
-    +'<div class="guided-step"><h3>Step 2 \u2014 Which country?</h3>'
-    +'<div class="field"><label for="f-dirCountry">Country name</label>'
+    +'<div class="guided-step"><h3>'+esc(t('Step 2 — Which country?'))+'</h3>'
+    +'<div class="field"><label for="f-dirCountry">'+esc(t('Country name'))+'</label>'
     +'<input id="f-dirCountry" name="dirCountry" type="text" list="dir-countries" value="'+esc(dirSearch.country)+'" autocomplete="off" '+(dirSearch.worldwide?'disabled':'')+'></div>'
     +'<datalist id="dir-countries">'+countries+'</datalist>'
-    +'<label class="checkrow"><input name="dirWorldwide" type="checkbox" '+(dirSearch.worldwide?'checked':'')+'> Worldwide (all countries)</label>'
+    +'<label class="checkrow"><input name="dirWorldwide" type="checkbox" '+(dirSearch.worldwide?'checked':'')+'> '+esc(t('Worldwide (all countries)'))+'</label>'
     +'</div>'
-    +'<div class="guided-step"><h3>Step 3 \u2014 Search</h3>'
-    +'<p class="muted">Results show every published way to reach each company: HR / recruitment email first, then company email; where no email is published, website only \u2014 plus phone, address and map when available. We never invent emails.</p>'
+    +'<div class="guided-step"><h3>'+esc(t('Step 3 — Search'))+'</h3>'
+    +'<p class="muted">'+esc(t('Results show every published way to reach each company: HR / recruitment email first, then company email; where no email is published, website only — plus phone, address and map when available. We never invent emails.'))+'</p>'
     +submit('Search companies')+'</div></form>';
 }
 function companiesPage(){
@@ -454,12 +456,12 @@ function companiesPage(){
   }
   const ds=dirSearch;
   let dirBody='';
-  if(ds.status==='idle')dirBody='<div class="empty">Choose a company type and country above, then press Search companies. Example: MEP + United Arab Emirates.</div>';
-  else if(ds.status==='loading')dirBody='<div class="empty">Searching '+esc(ds.label)+'\u2026 this can take a few seconds.</div>';
+  if(ds.status==='idle')dirBody='<div class="empty">'+esc(t('Choose a company type and country above, then press Search companies. Example: MEP + United Arab Emirates.'))+'</div>';
+  else if(ds.status==='loading')dirBody='<div class="empty">'+esc(t('Searching {label}… this can take a few seconds.',{label:ds.label}))+'</div>';
   else if(ds.status==='error')dirBody='<div class="empty">'+esc(ds.error)+'</div>';
   else if(ds.companies.length){
     const withEmail=ds.companies.filter(c=>c.hrEmails.length||c.companyEmails.length).length;
-    dirBody='<div class="section-head"><h2>'+ds.total+' companies found</h2><span class="muted">'+esc(ds.label)
+    dirBody='<div class="section-head"><h2>'+esc(t('{n} companies found',{n:ds.total}))+'</h2><span class="muted">'+esc(ds.label)
       +(ds.total>ds.companies.length?' \u00b7 showing first '+ds.companies.length+', contact-rich first':'')
       +' \u00b7 '+withEmail+' of shown publish an email</span></div>'
       +'<div class="company-grid live-company-grid">'+ds.companies.map(directoryCompanyCard).join('')+'</div>';
@@ -467,16 +469,16 @@ function companiesPage(){
   else dirBody='<div class="empty">No '+esc(ds.label)+' companies found in OpenStreetMap. Coverage varies by country and type \u2014 try Construction (general), a different country, or Worldwide.</div>';
   const lc=liveCompanies;
   let hireBody='';
-  if(lc.status==='loading')hireBody='<div class="empty">Checking live listings\u2026</div>';
+  if(lc.status==='loading')hireBody='<div class="empty">'+esc(t('Checking live listings…'))+'</div>';
   else if(lc.status==='error')hireBody='<div class="empty">'+esc(lc.error)+'</div>';
-  else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+lc.companies.length+' companies hiring now</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
+  else if(lc.status==='done'&&lc.companies.length)hireBody='<div class="section-head"><h2>'+esc(t('{n} companies hiring now',{n:lc.companies.length}))+'</h2><span class="muted">from '+lc.listings+' live listing(s) matching \u201c'+esc(lc.query)+'\u201d</span></div><div class="company-grid live-company-grid">'+lc.companies.map(liveCompanyCard).join('')+'</div>';
   else if(lc.status==='done')hireBody='<div class="empty">No companies hiring for \u201c'+esc(lc.query)+'\u201d in live listings right now. Remotive and Arbeitnow are remote- and Europe-heavy, so Gulf / MEP hiring may be few.</div>';
-  else hireBody='<div class="empty">Press Search above and hiring companies for that type will also appear here.</div>';
+  else hireBody='<div class="empty">'+esc(t('Press Search above and hiring companies for that type will also appear here.'))+'</div>';
   const notices=lc.notices&&lc.notices.length?notice(lc.notices.join(' ')):'';
   return heading('Companies','Find real companies by type and country, with every published way to reach them.')
-    +'<section class="panel"><h2>Find companies</h2>'+guidedCompanyForm()+dirBody
+    +'<section class="panel"><h2>'+esc(t('Find companies'))+'</h2>'+guidedCompanyForm()+dirBody
     +'<p class="muted">Company data \u00a9 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL), via the Overpass API. Only published contacts are shown.</p></section>'
-    +'<section class="panel"><h2>Companies hiring now (from live listings)</h2>'
+    +'<section class="panel"><h2>'+esc(t('Companies hiring now (from live listings)'))+'</h2>'
     +'<p class="muted">Same search, second source: companies named by live Remotive / Arbeitnow listings for the chosen type'+(ds.worldwide?'':' and country')+'.</p>'
     +notices+hireBody
     +'<p class="muted">Listings via <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a> and <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">Arbeitnow</a></p></section>'
@@ -489,7 +491,7 @@ function applicationsPage(){
 }
 function profilePage(){
   const p=state.profile;
-  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>Professional details</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>Primary reviewed text sync</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">Sync primary reviewed text to cloud</button><button type="button" class="btn secondary" data-ai-draft="1">AI draft from my profile</button><button type="button" class="btn secondary" data-cover-letter="1">Cover letter draft</button></div><p class="muted">Using: '+esc(activeAiLabel())+'. AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>Device resume vault</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice(workspace==='cloud'?'Original files stay in this browser on this device and are never uploaded. Anyone with access to this browser profile could open them, so keep your device locked. Optional exported backups are encrypted.':'Vault itself is not encrypted. Optional exported backups are encrypted. Demo workspace: use fictional CVs only. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">Loading device vault…</div></section>';
+  return heading('Resume & profile',workspace==='cloud'?'Profile syncs to your cloud workspace. Original CV files always stay on this device; only the primary reviewed text syncs.':'Profile is browser-local until explicit sync. Originals always stay on this device.')+'<form id="profileform" class="panel"><h2>'+esc(t('Professional details'))+'</h2><p>'+(workspace==='cloud'?'Saved to your cloud workspace. Contact email stays in this browser.':'Use fictional details only in demo workspaces.')+'</p><div class="formgrid">'+field('name','Full name',p.name)+field('email',workspace==='cloud'?'Contact email (browser only)':'Fictional contact email (browser only)',p.email,'email')+field('title','Job title',p.title)+field('location','Current country / city',p.location)+field('experience','Years of experience',p.experience)+field('target','Preferred job location',p.target)+field('education','Education',p.education)+'</div>'+area('skills','Skills / reviewed experience',p.skills)+submit(workspace==='cloud'?'Save profile to cloud':'Save profile')+'</form>'+(workspace==='cloud'?'<section class="panel"><h2>'+esc(t('Primary reviewed text sync'))+'</h2><p>Syncs only the reviewed text of your selected primary CV. The original file never uploads. Cloud revision: '+(cloudWorkspace?cloudWorkspace.primary_resume_revision:0)+'.</p><div class="actions"><button type="button" class="btn" data-sync-primary="1">'+esc(t('Sync primary reviewed text to cloud'))+'</button>'+'<button type="button" class="btn secondary" data-ai-draft="1">'+esc(t('AI draft from my profile'))+'</button>'+'<button type="button" class="btn secondary" data-cover-letter="1">'+esc(t('Cover letter draft'))+'</button>'+'</div><p class="muted">Using: '+esc(activeAiLabel())+'. AI drafting uses only your saved profile facts and never invents skills. Review every draft before using it.</p></section>':'')+'<section class="panel vault-panel"><h2>'+esc(t('Device resume vault'))+'</h2><p>Multiple original files (25 MiB per file), one primary reviewed text, separate local demo namespaces.</p>'+notice(workspace==='cloud'?'Original files stay in this browser on this device and are never uploaded. Anyone with access to this browser profile could open them, so keep your device locked. Optional exported backups are encrypted.':'Vault itself is not encrypted. Optional exported backups are encrypted. Demo workspace: use fictional CVs only. Original files are not uploaded.')+'<div id="vault-body" aria-live="polite">'+esc(t('Loading…'))+'</div></section>';
 }
 function backupActions(kind){
   return '<div class="actions">'+button('Export encrypted '+kind+' backup','data-backup-mode="export" data-backup-kind="'+kind+'"','secondary')+button('Import encrypted '+kind+' backup','data-backup-mode="import" data-backup-kind="'+kind+'"','secondary')+'</div>';
@@ -507,8 +509,8 @@ function backupForm(mode,kind){
 }
 let backupBusy=false,reviewStart=null;
 function vaultMarkup(){
-  return '<div class="vault-upload"><label for="vault-file">Add original PDF / DOCX</label><input type="file" id="vault-file" accept=".pdf,.docx" multiple><small class="muted">Originals remain on this browser. DOCX main document extraction is local and optional; PDF text must be pasted manually. Basic PDF signature only; no malware scan.</small>'+button('Add files','id="vault-add"')+'</div>'+backupActions('resumes')+'<p class="muted">'+esc(matchingSource())+'</p>'+button('Use primary / profile skills','id="vault-auto-select"','secondary')+
-  (cvFiles.length?'<div class="vault-list">'+cvFiles.map(f=>'<article class="vault-row"><div class="company-icon">'+esc(f.type)+'</div><div class="vault-info"><h3>'+esc(f.name)+'</h3><div class="meta">'+AjuaVault.formatBytes(f.size)+' · '+(f.reviewedText?'Reviewed text: '+AjuaVault.formatBytes(AjuaVault.bytes(f.reviewedText)):'No reviewed text')+'</div>'+(cvPrimary===f.id?tag('Primary text (local draft)'):'')+(state.selectedCv===f.id?tag('Selected for search'):'')+'</div><div class="vault-actions">'+button('Review text','data-vault-edit="'+esc(f.id)+'"','secondary')+button('Use for search','data-vault-select="'+esc(f.id)+'" '+(!f.reviewedText?'disabled':''),'secondary')+(f.reviewedText&&cvPrimary!==f.id?button('Set primary','data-vault-primary="'+esc(f.id)+'"','secondary'):'')+button('Download','data-vault-download="'+esc(f.id)+'"','secondary')+button('Remove','data-vault-remove="'+esc(f.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">No resumes saved to this workspace.</div>');
+  return '<div class="vault-upload"><label for="vault-file">'+esc(t('Add original PDF / DOCX'))+'</label>'+'<input type="file" id="vault-file" accept=".pdf,.docx" multiple><small class="muted">Originals remain on this browser. DOCX main document extraction is local and optional; PDF text must be pasted manually. Basic PDF signature only; no malware scan.</small>'+button('Add files','id="vault-add"')+'</div>'+backupActions('resumes')+'<p class="muted">'+esc(matchingSource())+'</p>'+button('Use primary / profile skills','id="vault-auto-select"','secondary')+
+  (cvFiles.length?'<div class="vault-list">'+cvFiles.map(f=>'<article class="vault-row"><div class="company-icon">'+esc(f.type)+'</div><div class="vault-info"><h3>'+esc(f.name)+'</h3><div class="meta">'+AjuaVault.formatBytes(f.size)+' · '+(f.reviewedText?'Reviewed text: '+AjuaVault.formatBytes(AjuaVault.bytes(f.reviewedText)):'No reviewed text')+'</div>'+(cvPrimary===f.id?tag('Primary text (local draft)'):'')+(state.selectedCv===f.id?tag('Selected for search'):'')+'</div><div class="vault-actions">'+button('Review text','data-vault-edit="'+esc(f.id)+'"','secondary')+button('Use for search','data-vault-select="'+esc(f.id)+'" '+(!f.reviewedText?'disabled':''),'secondary')+(f.reviewedText&&cvPrimary!==f.id?button('Set primary','data-vault-primary="'+esc(f.id)+'"','secondary'):'')+button('Download','data-vault-download="'+esc(f.id)+'"','secondary')+button('Remove','data-vault-remove="'+esc(f.id)+'"','danger')+'</div></article>').join('')+'</div>':'<div class="empty">'+esc(t('No resumes saved to this workspace.'))+'</div>');
 }
 async function loadVault(){
   if(!vault)return;const seq=++loadSeq,owner=workspace,activeVault=vault;
@@ -522,11 +524,11 @@ async function loadVault(){
 function storagePage(){
   if(workspace==='cloud'){
     return heading('Storage & privacy','Cloud workspace quota and device resume vault.')+
-    '<section class="panel"><h2>Cloud quota</h2><p>'+(cloudWorkspace?('Used: <b>'+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes</b> · Profile revision '+esc(cloudWorkspace.profile_revision)+' · Primary text revision '+esc(cloudWorkspace.primary_resume_revision)):'Loading cloud workspace…')+'</p><p>Your profile, primary reviewed text, saved jobs and tracked applications are in the cloud. Original CV files stay on this device.</p></section>'+
-    '<section class="panel"><h2>Your data</h2><p>Download a JSON copy of your cloud data: profile, primary reviewed text, saved jobs and tracked applications. Original CV files stay on this device and are not included.</p><div class="actions"><button type="button" class="btn" data-export-cloud="1">Export my cloud data</button></div><p class="muted">Account deletion is handled by support for now: email us from your account address and we will delete your cloud workspace.</p><div class="actions"><a class="btn danger" href="mailto:ajuagroup.ag@gmail.com?subject='+encodeURIComponent('AJUA Careers AI — delete my account')+'&body='+encodeURIComponent('Please delete my AJUA Careers AI account and cloud workspace. I am writing from my account email address.')+'">Request account deletion by email</a></div></section>'+
-    '<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>';
+    '<section class="panel"><h2>'+esc(t('Cloud quota'))+'</h2><p>'+(cloudWorkspace?('Used: <b>'+esc(cloudWorkspace.quota_used_bytes)+' / '+esc(cloudWorkspace.quota_limit_bytes)+' bytes</b> · Profile revision '+esc(cloudWorkspace.profile_revision)+' · Primary text revision '+esc(cloudWorkspace.primary_resume_revision)) :t('Loading cloud workspace…'))+'</p><p>'+esc(t('Your profile, primary reviewed text, saved jobs and tracked applications are in the cloud. Original CV files stay on this device.'))+'</p></section>'+
+    '<section class="panel"><h2>'+esc(t('Your data'))+'</h2><p>'+esc(t('Download a JSON copy of your cloud data: profile, primary reviewed text, saved jobs and tracked applications. Original CV files stay on this device and are not included.'))+'</p><div class="actions"><button type="button" class="btn" data-export-cloud="1">'+esc(t('Export my cloud data'))+'</button>'+'</div><p class="muted">'+esc(t('Account deletion is handled by support for now: email us from your account address and we will delete your cloud workspace.'))+'</p><div class="actions"><a class="btn danger" href="mailto:ajuagroup.ag@gmail.com?subject='+encodeURIComponent('AJUA Careers AI — delete my account')+'&body='+encodeURIComponent('Please delete my AJUA Careers AI account and cloud workspace. I am writing from my account email address.')+'">'+esc(t('Request account deletion by email'))+'</a></div></section>'+
+    '<section class="panel"><h2>'+esc(t('Device resume vault'))+'</h2><div id="vault-summary">'+esc(t('Loading…'))+'</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>';
   }
-  return heading('Storage & privacy','Persistent localhost SQLite and browser device vault.')+notice('Demo only. Local SQLite is NOT Supabase or real cloud. Migration copies are stored in this browser.')+'<section class="panel"><h2>Device resume vault</h2><div id="vault-summary">Loading…</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>'+demoPanel(true);
+  return heading('Storage & privacy','Persistent localhost SQLite and browser device vault.')+notice('Demo only. Local SQLite is NOT Supabase or real cloud. Migration copies are stored in this browser.')+'<section class="panel"><h2>'+esc(t('Device resume vault'))+'</h2><div id="vault-summary">'+esc(t('Loading…'))+'</div>'+nav('profile','Manage resumes','secondary')+backupActions('resumes')+'</section>'+demoPanel(true);
 }
 function agentsPage(){
   if(workspace==='cloud'){
@@ -541,23 +543,23 @@ function agentsPage(){
       const st=byo.status&&byo.status.providers[id];
       const connected=isConnected(id);
       const isActive=activeAiId()===id;
-      return '<div class="connect-panel" id="connect-panel-'+id+'" role="region" aria-label="Connect '+esc(P.connectName)+'">'
-        +'<div class="connect-option"><h4>Option 1 \u2014 Connect account</h4>'
-        +'<p>'+esc(P.accountConnect.note)+'</p>'
-        +'<button type="button" class="btn secondary" disabled aria-disabled="true">'+esc(P.accountConnect.buttonLabel)+'</button></div>'
-        +'<div class="connect-option"><h4>Option 2 \u2014 Connect with API key <span class="connect-badge">Available now</span></h4>'
-        +'<p>'+esc(P.billingNote)+'</p>'
-        +'<p><a class="btn secondary connect-official" href="'+esc(P.officialKeyUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(P.officialKeyLabel)+' \u2197</a></p>'
-        +'<p class="connect-steps-title">How to connect your '+esc(P.label)+' API key, step by step:</p>'
-        +'<ol class="connect-steps">'+P.apiKeySteps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'
+      return '<div class="connect-panel" id="connect-panel-'+id+'" role="region" aria-label="'+esc(t('Connect'))+' '+esc(P.connectName)+'">'
+        +'<div class="connect-option"><h4>'+esc(t('Option 1 — Connect account'))+'</h4>'
+        +'<p>'+esc(t(P.accountConnect.note))+'</p>'
+        +'<button type="button" class="btn secondary" disabled aria-disabled="true">'+esc(t(P.accountConnect.buttonLabel))+'</button></div>'
+        +'<div class="connect-option"><h4>'+esc(t('Option 2 — Connect with API key'))+' <span class="connect-badge">'+esc(t('Available now'))+'</span></h4>'
+        +'<p>'+esc(t(P.billingNote))+'</p>'
+        +'<p><a class="btn secondary connect-official" href="'+esc(P.officialKeyUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(t(P.officialKeyLabel))+' \u2197</a></p>'
+        +'<p class="connect-steps-title">'+esc(t('How to connect your {name} API key, step by step:',{name:P.label}))+'</p>'
+        +'<ol class="connect-steps">'+P.apiKeySteps.map(step=>'<li>'+esc(t(step))+'</li>').join('')+'</ol>'
         +'<form class="byo-form" data-provider="'+id+'">'
-        +'<div class="field"><label for="byo-key-'+id+'">'+esc(P.label)+' API key</label><input id="byo-key-'+id+'" name="apiKey" type="password" autocomplete="off" placeholder="'+esc(connected?'Key saved on this device \u2014 paste to replace':P.keyHint)+'"></div>'
-        +'<div class="field"><label for="byo-model-'+id+'">Model</label><input id="byo-model-'+id+'" name="model" type="text" value="'+esc(st?st.model:P.defaultModel)+'"></div>'
-        +'<div class="actions"><button type="submit" class="btn">'+(connected?'Connect &amp; save':'Connect')+'</button></div></form>'
+        +'<div class="field"><label for="byo-key-'+id+'">'+esc(P.label)+' API key</label><input id="byo-key-'+id+'" name="apiKey" type="password" autocomplete="off" placeholder="'+esc(t(connected?'Key saved on this device — paste to replace':P.keyHint))+'"></div>'
+        +'<div class="field"><label for="byo-model-'+id+'">'+esc(t('Model'))+'</label><input id="byo-model-'+id+'" name="model" type="text" value="'+esc(st?st.model:P.defaultModel)+'"></div>'
+        +'<div class="actions"><button type="submit" class="btn">'+esc(t(connected?'Connect & save':'Connect'))+'</button></div></form>'
         +(connected?'<div class="actions">'
-          +(isActive?'':'<button type="button" class="btn secondary" data-byo-use="'+id+'">Use this AI</button>')
-          +'<button type="button" class="btn secondary" data-byo-test="'+id+'">Test connection</button>'
-          +'<button type="button" class="btn danger" data-byo-remove="'+id+'">Remove key</button></div>':'')
+          +(isActive?'':'<button type="button" class="btn secondary" data-byo-use="'+id+'">'+esc(t('Use this AI'))+'</button>')
+          +'<button type="button" class="btn secondary" data-byo-test="'+id+'">'+esc(t('Test connection'))+'</button>'
+          +'<button type="button" class="btn danger" data-byo-remove="'+id+'">'+esc(t('Remove key'))+'</button></div>':'')
         +'</div></div>';
     };
     const byoCard=id=>{
@@ -565,30 +567,29 @@ function agentsPage(){
       const connected=isConnected(id);
       const isActive=activeAiId()===id;
       const open=byo.openPanel===id;
-      const status=isActive?'\u2713 Connected \u00b7 currently active'
-        :connected?'\u2713 Connected on this device':'Not connected';
+      const status=t(isActive?'✓ Connected · currently active':connected?'✓ Connected on this device':'Not connected');
       return '<article class="agent connector-card" data-connector="'+id+'" data-connected="'+connected+'">'
         +'<div class="connector-head"><div class="company-icon">'+esc(icons[id])+'</div>'
         +'<div><h3>'+esc(P.connectName)+'</h3><p class="connector-status"><b>'+esc(status)+'</b></p></div></div>'
-        +'<p>'+esc(P.description)+'</p>'
+        +'<p>'+esc(t(P.description))+'</p>'
         +'<div class="actions"><button type="button" class="btn'+(connected?' secondary':'')+'" data-connect-open="'+id+'" aria-expanded="'+open+'" aria-controls="connect-panel-'+id+'">'
-        +(connected?(open?'Hide connection':'Manage connection'):(open?'Hide connect options':'Connect'))+'</button></div>'
+        +esc(t(connected?(open?'Hide connection':'Manage connection'):(open?'Hide connect options':'Connect')))+'</button></div>'
         +(open?connectPanel(id):'')
         +'</article>';
     };
     const ajuaCard='<article class="agent connector-card" data-connector="ajua" data-connected="true">'
       +'<div class="connector-head"><div class="company-icon">AJ</div>'
-      +'<div><h3>AJUA AI (Gemini)</h3><p class="connector-status"><b>'+(activeAiId()?'\u2713 Connected \u00b7 available':'\u2713 Connected \u00b7 currently active')+'</b></p></div></div>'
-      +'<p>Built in, free tier (up to 20 AI requests per hour) through our secure server gateway \u2014 no key needed. Drafts your CV summary, explains job matches, and suggests searches.</p>'
-      +'<div class="actions"><button type="button" class="btn" data-ai-draft="1">AI draft from my profile</button>'+nav('jobs','Ask your AI / Explain a match','secondary')
-      +(activeAiId()?'<button type="button" class="btn secondary" data-byo-use="builtin">Use AJUA AI</button>':'')+'</div></article>';
+      +'<div><h3>AJUA AI (Gemini)</h3><p class="connector-status"><b>'+esc(t(activeAiId()?'✓ Connected · available':'✓ Connected · currently active'))+'</b></p></div></div>'
+      +'<p>'+esc(t('Built in, free tier (up to 20 AI requests per hour) through our secure server gateway — no key needed. Drafts your CV summary, explains job matches, and suggests searches.'))+'</p>'
+      +'<div class="actions"><button type="button" class="btn" data-ai-draft="1">'+esc(t('AI draft from my profile'))+'</button>'+nav('jobs','Ask your AI / Explain a match','secondary')
+      +(activeAiId()?'<button type="button" class="btn secondary" data-byo-use="builtin">'+esc(t('Use AJUA AI'))+'</button>':'')+'</div></article>';
     // Meta AI has no connect-for-third-party-apps today, so it is listed
     // honestly as coming soon only; it is not a working provider.
     const metaCard='<article class="agent connector-card" data-connector="meta" data-connected="false">'
       +'<div class="connector-head"><div class="company-icon">M</div>'
-      +'<div><h3>Meta AI</h3><p class="connector-status"><b>Coming soon</b></p></div></div>'
-      +'<p>Meta AI cannot be connected to third-party apps like this one yet. We will add it here if Meta opens a supported way to connect.</p>'
-      +'<div class="actions"><button type="button" class="btn secondary" disabled aria-disabled="true">Connect \u2014 coming soon</button></div></article>';
+      +'<div><h3>Meta AI</h3><p class="connector-status"><b>'+esc(t('Coming soon'))+'</b></p></div></div>'
+      +'<p>'+esc(t('Meta AI cannot be connected to third-party apps like this one yet. We will add it here if Meta opens a supported way to connect.'))+'</p>'
+      +'<div class="actions"><button type="button" class="btn secondary" disabled aria-disabled="true">'+esc(t('Connect — coming soon'))+'</button>'+'</div></article>';
     const sessionWarning=byo.status&&!byo.status.persistent
       ?notice('This browser cannot store keys safely (IndexedDB/WebCrypto unavailable), so a connected key will work only until you close this tab. It is never saved in plaintext.')
       :'';
@@ -599,8 +600,8 @@ function agentsPage(){
       const connectedCards=ajuaCard+ids.filter(isConnected).map(byoCard).join('');
       const availableCount=ids.filter(id=>!isConnected(id)).length+1;
       const connectedCount=1+ids.filter(isConnected).length;
-      const tab=(filter,label,count)=>'<button type="button" class="connector-tab'+(byo.filter===filter?' active':'')+'" data-connect-filter="'+filter+'" aria-pressed="'+(byo.filter===filter)+'">'+label+' ('+count+')</button>';
-      connectors='<div class="connector-tabs" role="group" aria-label="Filter AI agents">'
+      const tab=(filter,label,count)=>'<button type="button" class="connector-tab'+(byo.filter===filter?' active':'')+'" data-connect-filter="'+filter+'" aria-pressed="'+(byo.filter===filter)+'">'+esc(t(label))+' ('+count+')</button>';
+      connectors='<div class="connector-tabs" role="group" aria-label="'+esc(t('AI agents'))+'">'
         +tab('available','Available',availableCount)+tab('connected','Connected',connectedCount)+'</div>'
         +notice('Tap Connect on an AI agent to see its options: connect account (coming soon where the provider does not allow it yet) or connect with your own API key (available now, with step-by-step instructions under that agent). Your key stays on this device, encrypted; it is never sent to our servers (Supabase) and never saved in plaintext. Calls go directly from your browser to the provider, and provider billing is yours.')
         +sessionWarning
@@ -608,25 +609,25 @@ function agentsPage(){
           ?'<div class="agentgrid connector-grid">'+connectedCards+'</div>'
           :(availableCount>1
             ?'<div class="agentgrid connector-grid">'+availableCards+'</div>'
-            :'<div class="empty">All connectable AI agents are connected. Open the Connected tab to manage them.</div><div class="agentgrid connector-grid">'+metaCard+'</div>'));
+            :'<div class="empty">'+esc(t('All connectable AI agents are connected. Open the Connected tab to manage them.'))+'</div><div class="agentgrid connector-grid">'+metaCard+'</div>'));
     }else{
       connectors=notice('Connecting your own AI is unavailable in this browser.')+'<div class="agentgrid connector-grid">'+ajuaCard+'</div>';
     }
     return heading('AI agents','Connect your AI agents here, or use the built-in AJUA AI, for job search help, CV drafting and match explanations.')+
-     notice('Using: '+activeAiLabel()+'. AI uses only your saved profile facts and never invents skills or job listings; review every output before using it.')+
+     notice(t('Using: {name}. AI uses only your saved profile facts and never invents skills or job listings; review every output before using it.',{name:activeAiLabel()}))+
      connectors+
-     '<section class="panel"><h2>How to use</h2><p>1. Tap Connect on Gemini, ChatGPT / OpenAI or Claude and follow the step-by-step note under that agent, then tap \u201cUse this AI\u201d. 2. On Find jobs, describe what you want in \u201cAsk your AI\u201d (any language) and tap a suggestion to search real listings. 3. Use \u201cAI draft from my profile\u201d here or on the profile page. 4. On any live job, tap \u201cExplain match\u201d.</p></section>';
+     '<section class="panel"><h2>'+esc(t('How to use'))+'</h2><p>'+esc(t('1. Tap Connect on Gemini, ChatGPT / OpenAI or Claude and follow the step-by-step note under that agent, then tap “Use this AI”. 2. On Find jobs, describe what you want in “Ask your AI” (any language) and tap a suggestion to search real listings. 3. Use “AI draft from my profile” here or on the profile page. 4. On any live job, tap “Explain match”.'))+'</p></section>';
   }
   return heading('AI agents','Local configuration and mock connection testing.')+notice('No provider credentials, endpoints, messages or requests. Connection test simulates a deterministic response only.')+
    '<div class="agentgrid">'+providers.map(([n,i])=>{const a=state.agents.find(x=>x.name===n);return '<article class="agent"><div class="company-icon">'+esc(i)+'</div><h3>'+esc(n)+'</h3><p>'+esc(a?.tested?'Mock test passed; not connected':a?'Local configuration saved; no live connection':'Not configured')+'</p><div class="actions">'+button(a?'Edit':'Configure','data-agent="'+esc(n)+'"','secondary')+(a?button('Mock test','data-agent-test="'+esc(n)+'"','secondary')+button('Revoke','data-agent-revoke="'+esc(n)+'"','danger'):'')+'</div></article>';}).join('')+'</div>';
 }
 function preferencesPage(){
   const p=state.prefs;
-  return heading('Preferences','Your search and application preferences. Nothing is ever sent automatically.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — not available (you always send yourself)']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','Tamil (future localization)']],p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> Daily summary preference (saved only; notifications are not sent yet)</label>'+submit('Save preferences')+'</form>';
+  return heading('Preferences','Your search and application preferences. Nothing is ever sent automatically.')+'<form class="panel" id="prefs">'+select('mode','Application mode',[['search','Search only'],['draft','Match & draft'],['review','Review before apply'],['auto','Auto apply — not available (you always send yourself)']],p.mode)+field('location','Preferred job location',p.location)+field('salary','Preferred salary / currency',p.salary)+select('language','Language preference',[['en','English'],['ta','தமிழ்'],['hi','हिन्दी'],['ur','اردو']],globalThis.AjuaI18n?globalThis.AjuaI18n.getLocale():p.language)+ '<label class="checkrow"><input type="checkbox" name="daily" '+(p.daily?'checked':'')+'> '+esc(t('Daily summary preference (saved only; notifications are not sent yet)'))+'</label>'+submit('Save preferences')+'</form>';
 }
 function accountPage(){
   const session=cloudSession();
-  return heading('Account & settings', session&&session.user?('Signed in as '+session.user.email):'Sign in with your verified email to use your cloud workspace.')+'<section class="panel"><h2>Cloud account</h2><p>'+(session&&session.user?('Signed in as <b>'+esc(session.user.email)+'</b>. Profile and primary reviewed text sync to your cloud workspace. Original CV files stay on this device.'):'Email sign-in with confirmation. Your profile and primary reviewed text sync to your cloud workspace; original CV files stay on this device.')+'</p>'+(session?'':'<p>Use the <b>Sign in</b> button at the top right.</p>')+'</section>'+(session?'<section class="panel"><h2>Devices</h2>'+((cloudWorkspace&&cloudWorkspace.devices&&cloudWorkspace.devices.length)?cloudWorkspace.devices.map(dv=>'<div class="checkrow">'+esc(dv.device_id)+' · '+(dv.revoked?'revoked':(dv.online?'online':'offline'))+(dv.revoked?'':' <button type="button" class="btn secondary" data-revoke-device="'+esc(dv.device_id)+'">Revoke</button>')+'</div>').join(''):'<p>No devices loaded yet.</p>')+'<div class="actions"><button type="button" class="btn secondary" data-cloud-signout="1">Sign out</button></div></section>':'')+(session?'':'<section class="panel"><h2>Public fictional demo selectors</h2>')+(session?'':'<p>Anyone on this machine may choose either fixed label. These labels are NOT credentials, verified identities or production authentication.</p><div class="actions">'+button('Demo Candidate A','data-workspace="demo-a"')+button('Demo Candidate B','data-workspace="demo-b"')+button('Browse as guest','data-workspace="guest"','secondary')+'</div></section><section class="panel vault-panel"><h2>Guest preview and demo workspaces</h2><p>Guest preview and the two demo workspaces use fictional examples stored only in this browser. Sign in with a verified email for live jobs, real company search, cloud sync and AI drafting.</p></section>');
+  return heading('Account & settings', session&&session.user?('Signed in as '+session.user.email):'Sign in with your verified email to use your cloud workspace.')+'<section class="panel"><h2>'+esc(t('Cloud account'))+'</h2><p>'+(session&&session.user?('Signed in as <b>'+esc(session.user.email)+'</b>. Profile and primary reviewed text sync to your cloud workspace. Original CV files stay on this device.'):t('Email sign-in with confirmation. Your profile and primary reviewed text sync to your cloud workspace; original CV files stay on this device.'))+'</p>'+(session?'':'<p>Use the <b>Sign in</b> button at the top right.</p>')+'</section>'+(session?'<section class="panel"><h2>'+esc(t('Devices'))+'</h2>'+((cloudWorkspace&&cloudWorkspace.devices&&cloudWorkspace.devices.length)?cloudWorkspace.devices.map(dv=>'<div class="checkrow">'+esc(dv.device_id)+' · '+(dv.revoked?'revoked':(dv.online?'online':'offline'))+(dv.revoked?'':' <button type="button" class="btn secondary" data-revoke-device="'+esc(dv.device_id)+'">Revoke</button>')+'</div>').join(''):'<p>'+esc(t('No devices loaded yet.'))+'</p>')+'<div class="actions"><button type="button" class="btn secondary" data-cloud-signout="1">'+esc(t('Sign out'))+'</button>'+'</div></section>':'')+(session?'':'<section class="panel"><h2>Public fictional demo selectors</h2>')+(session?'':'<p>Anyone on this machine may choose either fixed label. These labels are NOT credentials, verified identities or production authentication.</p><div class="actions">'+button('Demo Candidate A','data-workspace="demo-a"')+button('Demo Candidate B','data-workspace="demo-b"')+button('Browse as guest','data-workspace="guest"','secondary')+'</div></section><section class="panel vault-panel"><h2>Guest preview and demo workspaces</h2><p>Guest preview and the two demo workspaces use fictional examples stored only in this browser. Sign in with a verified email for live jobs, real company search, cloud sync and AI drafting.</p></section>');
 }
 function adminPage(){
   return heading('Demo operations','Read-only local simulation metrics.')+notice('Not an admin login. Only counters and non-content events for the selected local draft; no unrestricted access to other workspace data.')+
@@ -636,10 +637,10 @@ function render(){
   if(workspace==='cloud'&&byo.status===null&&!byo.loading)loadByoStatus();
   const allowed=!canWork()?pages.filter(x=>['dashboard','jobs'].includes(x[0]))
     :workspace==='cloud'?pages.filter(x=>x[0]!=='admin'):pages;
-  $('#nav').innerHTML='<div class="nav-caption">Workspace</div>'+allowed.map(([p,i,t])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"'+(page===p?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+i+'</span>'+t+'</button>').join('');
-  $('#crumb').textContent=pages.find(x=>x[0]===page)?.[2]||'Account';
+  $('#nav').innerHTML='<div class="nav-caption">'+esc(t('Workspace'))+'</div>'+allowed.map(([p,i,label])=>'<button type="button" class="nav-button '+(page===p?'active':'')+'" data-page="'+p+'"'+(page===p?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+i+'</span>'+esc(t(label))+'</button>').join('');
+  $('#crumb').textContent=t(pages.find(x=>x[0]===page)?.[2]||'Account');
   $('#workspace-label').textContent=workspaceLabel();
-  $('.authbtn').textContent=cloudSession()?'Cloud account':'Sign in';
+  $('.authbtn').textContent=t(cloudSession()?'Cloud account':'Sign in');
   const renderers={dashboard,jobs:jobsPage,saved:jobsPage,companies:companiesPage,applications:applicationsPage,profile:profilePage,storage:storagePage,agents:agentsPage,settings:preferencesPage,account:accountPage,admin:adminPage};
   $('#content').innerHTML=!canWork()&&!['dashboard','jobs','account'].includes(page)?gate():(renderers[page]||dashboard)();
   if(['demo-a','demo-b'].includes(workspace)&&['profile','saved','companies','applications','agents','settings'].includes(page))$('#content').innerHTML+=demoPanel(false);
@@ -1113,7 +1114,7 @@ async function handleSubmit(e){
       if(!providers.some(x=>x[0]===v.provider))throw new Error('Unknown mock provider.');
       mutate(n=>{n.agents=n.agents.filter(x=>x.name!==v.provider).concat({name:v.provider,model:v.model,purpose:v.purpose,tested:false});log(n,'Mock agent configuration saved');});endModal();
     }else if(id==='prefs'){
-      mutate(n=>n.prefs={...n.prefs,mode:v.mode,location:v.location,salary:v.salary,language:v.language,daily:v.daily==='on'});render();toast('Preferences saved; no automation activated.');
+      mutate(n=>n.prefs={...n.prefs,mode:v.mode,location:v.location,salary:v.salary,language:v.language,daily:v.daily==='on'});if(globalThis.AjuaI18n&&v.language)globalThis.AjuaI18n.setLocale(v.language);render();toast(t('Preferences saved; no automation activated.'));
     }else if(id==='backupform'){
       if(backupBusy)throw new Error('Backup already in progress.');
       if(!['export','import'].includes(v.mode)||!['resumes','archive'].includes(v.kind))throw new Error('Unknown backup action.');
@@ -1350,6 +1351,7 @@ async function demoAction(action,arg){
 }
 
 document.addEventListener('click',handleClick);
+document.addEventListener('ajua-language-change',()=>{render();});
 document.addEventListener('submit',handleSubmit);
 async function openStorage(){
   if(!canWork()||page!=='storage'||backupBusy||demoState().busy)return;

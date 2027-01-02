@@ -108,7 +108,7 @@
   .directory-company-card .actions .btn{width:100%}
 }
 
-/* V1.0 polish layer. Loads after style.css on every page, so these rules
+/* V1.0/V1.1 polish layer. Loads after style.css on every page, so these rules
    unify typography, spacing, buttons, cards and focus states without
    renaming any class used by app.js. Sentence case, friendly, clear. */
 :root{
@@ -271,4 +271,30 @@ table th{color:var(--muted)}
   .shell{display:block}
   #content{padding:0;max-width:none}
   .stat,.panel,.job,.agent{box-shadow:none}
+}
+
+/* V1.1 language picker + RTL (Urdu) support */
+.language-picker{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--muted,#68758a)}
+.language-picker select{min-height:40px;border:1px solid #cfd8e4;background:#fff;color:var(--ink,#19283c);border-radius:8px;padding:7px 9px;font:inherit;font-weight:600;max-width:150px}
+.head-right .language-picker{flex:0 1 auto}
+.page-top .language-picker{margin-inline-start:auto}
+[dir="rtl"] body{text-align:right}
+[dir="rtl"] .nav-button{text-align:right}
+[dir="rtl"] .nav-button.active{box-shadow:inset -3px 0 #e6bc70}
+[dir="rtl"] .status i{margin-right:0;margin-left:8px}
+[dir="rtl"] .connect-steps,[dir="rtl"] .live-company-roles{padding-left:0;padding-right:22px}
+[dir="rtl"] .directory-company-card .company-contact{border-left:0;border-right:3px solid #dbe5f5;border-radius:8px 0 0 8px}
+[dir="rtl"] #modal-message{border-left:0;border-right:3px solid #a86c19}
+[dir="rtl"] table,[dir="rtl"] th,[dir="rtl"] td{text-align:right}
+[dir="rtl"] input,[dir="rtl"] textarea,[dir="rtl"] select{text-align:right}
+[dir="rtl"] input[type="email"],[dir="rtl"] input[type="password"],[dir="rtl"] input[type="url"],[dir="rtl"] input[type="tel"]{direction:ltr;text-align:left}
+[dir="rtl"] .skip-link{left:auto;right:16px}
+[dir="rtl"] #toast{right:auto;left:25px}
+[dir="rtl"] .hero:after{right:auto;left:-60px}
+[dir="rtl"] .hero .symbol{margin-right:0;margin-left:40px}
+@media(max-width:720px){
+  .language-picker span{display:none}
+  .language-picker select{max-width:118px;min-height:40px}
+  header{gap:8px}
+  .breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }

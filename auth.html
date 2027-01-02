@@ -7,75 +7,75 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://zcvcbogbyywpwoigifdu.supabase.co https://remotive.com https://www.arbeitnow.com https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com https://overpass-api.de; object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'self'">
 <title>AJUA Careers AI — Sign in</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#11233d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="demo.css?v=100">
+<link rel="stylesheet" href="demo.css?v=110">
 </head>
 <body>
 <div class="shell">
   <aside aria-label="Workspace navigation">
     <a class="brand" href="index.html#dashboard"><span class="mark">A</span><span>AJUA<span class="brand-sub">CAREERS AI</span></span></a>
-    <div class="workspace"><span class="avatar">AJ</span><div><b>Cloud account</b><small>AJUA GROUP</small></div></div>
+    <div class="workspace"><span class="avatar">AJ</span><div><b data-i18n="Cloud account">Cloud account</b><small>AJUA GROUP</small></div></div>
     <nav aria-label="Primary">
-      <div class="nav-caption">Workspace</div>
-      <a class="nav-button" href="index.html#dashboard"><span class="nav-icon">⌂</span>Overview</a>
-      <a class="nav-button" href="index.html#jobs"><span class="nav-icon">⌕</span>Find jobs</a>
+      <div class="nav-caption" data-i18n="Workspace">Workspace</div>
+      <a class="nav-button" href="index.html#dashboard"><span class="nav-icon">⌂</span><span data-i18n="Overview">Overview</span></a>
+      <a class="nav-button" href="index.html#jobs"><span class="nav-icon">⌕</span><span data-i18n="Find jobs">Find jobs</span></a>
     </nav>
-    <div class="side-bottom"><div class="status"><i></i>Free to use</div></div>
+    <div class="side-bottom"><div class="status"><i></i><span data-i18n="Free to use">Free to use</span></div></div>
   </aside>
   <main>
     <div class="auth-main">
       <div class="page-top"><div>
-        <h1>Sign in</h1>
-        <p>Sign in to your AJUA Careers AI cloud account. Free to use — paid plans may come later, with pricing shown first.</p>
-      </div></div>
+        <h1 data-i18n="Sign in">Sign in</h1>
+        <p data-i18n="Sign in to your AJUA Careers AI cloud account. Free to use — paid plans may come later, with pricing shown first.">Sign in to your AJUA Careers AI cloud account. Free to use — paid plans may come later, with pricing shown first.</p>
+      </div><label class="language-picker"><span data-i18n="Language">Language</span><select data-language-select aria-label="Language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option><option value="ur">اردو</option></select></label></div>
 
       <section class="panel">
         <div id="session-box" hidden>
-          <p>Signed in as <b id="session-email"></b></p>
+          <p><span data-i18n="Signed in as">Signed in as</span> <b id="session-email"></b></p>
           <div class="auth-actions">
-            <a class="btn btn-center" href="index.html#dashboard">Open AJUA Careers AI</a>
-            <button type="button" class="btn secondary" id="sign-out">Sign out</button>
+            <a class="btn btn-center" href="index.html#dashboard" data-i18n="Open AJUA Careers AI">Open AJUA Careers AI</a>
+            <button type="button" class="btn secondary" id="sign-out" data-i18n="Sign out">Sign out</button>
           </div>
         </div>
 
         <form id="auth-form">
-          <label>Email
+          <label><span data-i18n="Email">Email</span>
             <input type="email" id="email" autocomplete="email" required>
           </label>
-          <label>Password
+          <label><span data-i18n="Password">Password</span>
             <input type="password" id="password" autocomplete="current-password" required>
           </label>
-          <p><small>At least 10 characters, with lowercase, uppercase and a digit.</small></p>
+          <p><small data-i18n="At least 10 characters, with lowercase, uppercase and a digit.">At least 10 characters, with lowercase, uppercase and a digit.</small></p>
           <div class="auth-actions">
-            <button type="submit" class="btn" id="sign-in">Sign in</button>
-            <button type="button" class="btn secondary" id="sign-up">Create account</button>
-            <button type="button" class="btn secondary" id="reset">Forgot password</button>
+            <button type="submit" class="btn" id="sign-in" data-i18n="Sign in">Sign in</button>
+            <button type="button" class="btn secondary" id="sign-up" data-i18n="Create account">Create account</button>
+            <button type="button" class="btn secondary" id="reset" data-i18n="Forgot password">Forgot password</button>
           </div>
         </form>
         <p id="message" role="status"></p>
-        <p><small>By creating an account you agree to our <a href="terms.html">Terms of use</a> and <a href="privacy.html">Privacy policy</a>.</small></p>
+        <p><small>By creating an account you agree to our <a href="terms.html" data-i18n="Terms of use">Terms of use</a> and <a href="privacy.html" data-i18n="Privacy policy">Privacy policy</a>.</small></p>
       </section>
 
       <form id="profile-form" class="panel" hidden>
-        <h2>Profile (cloud sync)</h2>
-        <label>Full name <input id="p-name"></label>
-        <label>Job title <input id="p-title"></label>
-        <label>Location <input id="p-location"></label>
-        <label>Skills <input id="p-skills"></label>
-        <div class="auth-actions"><button type="submit" class="btn">Save profile to cloud</button></div>
+        <h2 data-i18n="Profile (cloud sync)">Profile (cloud sync)</h2>
+        <label><span data-i18n="Full name">Full name</span> <input id="p-name"></label>
+        <label><span data-i18n="Job title">Job title</span> <input id="p-title"></label>
+        <label><span data-i18n="Location">Location</span> <input id="p-location"></label>
+        <label><span data-i18n="Skills">Skills</span> <input id="p-skills"></label>
+        <div class="auth-actions"><button type="submit" class="btn" data-i18n="Save profile to cloud">Save profile to cloud</button></div>
       </form>
 
       <form id="resume-form" class="panel" hidden>
-        <h2>Primary reviewed CV text (cloud sync)</h2>
+        <h2 data-i18n="Primary reviewed CV text (cloud sync)">Primary reviewed CV text (cloud sync)</h2>
         <p><small>Reviewed text only — the original CV file never uploads. Only sync text you are happy to store in your cloud workspace.</small></p>
-        <label>Reviewed text
+        <label><span data-i18n="Reviewed text">Reviewed text</span>
           <textarea id="r-text" rows="8"></textarea>
         </label>
-        <div class="auth-actions"><button type="submit" class="btn">Save primary text to cloud</button></div>
+        <div class="auth-actions"><button type="submit" class="btn" data-i18n="Save primary text to cloud">Save primary text to cloud</button></div>
       </form>
     </div>
   </main>
 </div>
 <script src="supabase-auth.js"></script>
-<script src="auth-page.js"></script>
+<script src="i18n.js?v=110"></script><script src="auth-page.js?v=110"></script>
 </body>
 </html>
