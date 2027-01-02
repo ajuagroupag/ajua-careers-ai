@@ -1,4 +1,4 @@
-/* AJUA Careers AI V1.7 — all job types: related work, interview categories and curated careers for every sector, not construction only. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
+/* AJUA Careers AI V1.8 — all job types: related work, interview categories and curated careers for every sector, not construction only. Cloud workspace for signed-in users; guest preview is fictional, demo modes stay local. */
 'use strict';
 const C=AjuaCore,$=q=>document.querySelector(q);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -924,6 +924,7 @@ function interviewPage(){
     +select('interviewTrade','Choose your job type',tradeOptions,interviewUI.trade)
     +select('interviewLevel','Experience level',levelOptions,interviewUI.level)
     +submit('Show questions')+'</form>'
+    +'<p class="muted">'+esc(t('{n} questions for this level',{n:questions.length}))+'</p>'
     +(locale==='hi'||locale==='ur'?notice('Questions are in English and Tamil. Hindi and Urdu question text is coming later; the buttons and guidance headings are in your language.'):'')
     +'</section>'
     +(q?'<section class="panel"><h2>'+esc(t('Practice with AI'))+'</h2>'

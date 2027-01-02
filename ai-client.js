@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.7 - Frontend client for the AI gateway Edge Function.
+// AJUA Careers AI V1.8 - Frontend client for the AI gateway Edge Function.
 //
 // The Gemini API key NEVER ships to the browser. This client only sends the
 // signed-in user's Supabase session token to our own Edge Function

@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.7 - UI translations (English, Tamil, Hindi, Urdu).
+// AJUA Careers AI V1.8 - UI translations (English, Tamil, Hindi, Urdu).
 // Keys are the English UI strings themselves: t("Search") returns the
 // translation for the chosen language, or the English text unchanged
 // when a translation is missing, so a raw key is never shown. Job and
@@ -1593,6 +1593,15 @@
   };
   Object.keys(EXTRA7).forEach(function (loc) {
     DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA7[loc]);
+  });
+  // V1.8 rich Quantity Surveyor interview bank string.
+  var EXTRA8 = {
+    ta: { "{n} questions for this level": "இந்த நிலைக்கு {n} கேள்விகள்" },
+    hi: { "{n} questions for this level": "इस स्तर के लिए {n} सवाल" },
+    ur: { "{n} questions for this level": "اس درجے کے لیے {n} سوال" },
+  };
+  Object.keys(EXTRA8).forEach(function (loc) {
+    DICTS[loc] = Object.assign({}, DICTS[loc] || {}, EXTRA8[loc]);
   });
   // English is the key language: identity dictionary built from keys.
   DICTS.en = {};

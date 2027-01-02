@@ -1,4 +1,4 @@
-// AJUA Careers AI V1.7 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
+// AJUA Careers AI V1.8 - Unified live jobs: Remotive + Arbeitnow + Jobicy.
 // V1.5 expands related work beyond construction to all major job
 // families (healthcare, driving, teaching, sales, software, admin,
 // hospitality, security, cleaning, warehouse and more), so every kind
@@ -437,7 +437,7 @@
     "autocad": ["cad", "draftsman", "draughtsman", "revit"],
     "revit": ["bim", "autocad", "draftsman", "architect"],
     "bim": ["revit", "bim modeller", "bim modeler", "autocad", "draftsman", "mep"],
-    // V1.7: construction roles the owner asked for (QS, QA/QC, HSE, site
+    // V1.8: construction roles the owner asked for (QS, QA/QC, HSE, site
     // engineer, foreman, BIM, land surveyor, estimator, procurement).
     // Terms stay specific job titles/phrases for strict related matching.
     "qs": ["quantity surveyor", "estimation", "cost engineer", "estimator"],
